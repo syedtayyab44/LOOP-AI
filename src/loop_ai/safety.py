@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
-
 MAX_PATCH_BYTES = 64_000
 MAX_PATCH_FILES = 20
 PROTECTED_PATHS = (
