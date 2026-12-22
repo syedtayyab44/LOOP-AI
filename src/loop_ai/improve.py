@@ -162,7 +162,8 @@ def run_improvement(project: Path, iterations: int = 1) -> dict:
 
     if not final_diff.strip():
         raise ImprovementError(
-            "No verified improvement was produced. Check the iteration result and model configuration."
+            "No verified improvement was produced. Iteration details: "
+            + json.dumps(iteration_results, indent=2)
         )
 
     patch_path = proposal_dir / f"loop-proposal-{stamp}.diff"
