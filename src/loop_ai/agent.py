@@ -1,4 +1,6 @@
-import json  # noqa: I001
+# ruff: noqa: I001
+
+import json
 
 
 SYSTEM = """You are LOOP, a cautious browser task agent operating a visible browser.
