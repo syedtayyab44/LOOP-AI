@@ -1,3 +1,4 @@
+# ruff: noqa: I001
 import sys
 from loop_ai.desktop import LoopDesktop, main
 
