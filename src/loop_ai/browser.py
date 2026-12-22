@@ -95,7 +95,7 @@ class BrowserSession:
         self._browser.close()
         self._playwright.stop()
 
-    def __enter__(self) -> BrowserSession:
+    def __enter__(self):
         return self
 
     def __exit__(self, exc_type, exc, traceback) -> None:
