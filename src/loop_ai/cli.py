@@ -11,7 +11,7 @@ from loop_ai.agent import AgentError, run_browser_task
 from loop_ai.audit import run_audit
 from loop_ai.hardware import hardware_snapshot, recommended_profile
 from loop_ai.improve import ImprovementError, run_improvement
-from loop_ai.provider import ProviderError, request_review
+from loop_ai.provider import ProviderError, request_review\nfrom loop_ai.project import ProjectBuildError, build_project
 
 
 def main() -> None:
@@ -27,7 +27,7 @@ def main() -> None:
         "improve", help="Generate and verify bounded AI improvement proposals in an isolated worktree"
     )
     improve_parser.add_argument("--iterations", type=int, default=1)
-    commands.add_parser("review")
+    build_parser = commands.add_parser("build", help="Generate a new project in an isolated empty directory")\n    build_parser.add_argument("--prompt", required=True, help="Describe the project to create")\n    build_parser.add_argument("--output", default="loop-project", help="New or empty output directory")\n    commands.add_parser("review")
     agent_parser = commands.add_parser("agent", help="Run a bounded user-directed browser task")
     agent_parser.add_argument("--task", required=True, help="Natural-language task for the browser agent")
     agent_parser.add_argument("--steps", type=int, default=4)
@@ -89,7 +89,7 @@ def main() -> None:
         print(json.dumps(result, indent=2))
         raise SystemExit(0 if result["completed"] else 1)
 
-    if args.command == "review":
+    if args.command == "build":\n        try:\n            report = build_project(args.prompt, Path(args.output))\n        except (ProjectBuildError, ProviderError) as exc:\n            print(f"Project build stopped safely: {exc}", file=sys.stderr)\n            raise SystemExit(2) from exc\n        print(json.dumps(report, indent=2))\n        return\n\n    if args.command == "review":
         reports = sorted((project / ".loop" / "reports").glob("audit-*.json"))
         if not reports:
             print("No audit report found. Run 'loop audit' first.", file=sys.stderr)
