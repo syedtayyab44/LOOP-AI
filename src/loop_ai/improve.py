@@ -16,7 +16,7 @@ from loop_ai.safety import validate_patch
 SKIP_DIRS = {".git", ".loop", ".venv", "venv", "node_modules", "__pycache__", "dist", "build"}
 ALLOWED_SUFFIXES = {".py", ".toml", ".md", ".yml", ".yaml", ".json"}
 SECRET_WORDS = ("secret", "credential", "token", "password", "id_rsa", "private_key")
-SECRET_ASSIGNMENT = re.compile(r"(?i)(api[_-]?key|secret|password|access[_-]?token|auth[_-]?token)(\\s*[=:]\\s*)([^\\s,;]+)")
+SECRET_ASSIGNMENT = re.compile(r"(?i)(api[_-]?key|secret|password|access[_-]?token|auth[_-]?token)(\s*[=:]\s*)([^\s,;]+)")
 
 
 class ImprovementError(RuntimeError):
@@ -51,7 +51,7 @@ def _collect_context(project: Path, limit: int = 100_000) -> str:
                 continue
             if len(content) > 20_000:
                 continue
-            content = SECRET_ASSIGNMENT.sub(r"\\1\\2<REDACTED>", content)
+            content = SECRET_ASSIGNMENT.sub(r"\1\2<REDACTED>", content)
             block = f"\n--- FILE: {path.relative_to(project).as_posix()} ---\n{content}\n"
             if used + len(block) > limit or count >= 40:
                 return "".join(chunks)
