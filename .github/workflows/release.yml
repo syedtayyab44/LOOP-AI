@@ -5,6 +5,8 @@ on:
     branches: [main]
     tags:
       - "v*"
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -12,21 +14,24 @@ permissions:
 
 jobs:
   windows:
-    name: Build Windows executable
+    name: Build Windows desktop app and CLI
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install ".[hardware]" pyinstaller
-      - run: pyinstaller --clean --onefile --name LOOP-AI --paths src packaging/windows_entry.py
-      - name: Smoke-test Windows executable
-        run: .\dist\LOOP-AI.exe doctor
+      - run: python -m pip install ".[desktop]" pyinstaller
+      - run: pyinstaller --clean --onefile --windowed --name LOOP-AI --paths src --collect-all keyring --collect-all playwright packaging/windows_gui_entry.py
+      - run: pyinstaller --clean --onefile --name LOOP-AI-CLI --paths src --collect-all keyring --collect-all playwright packaging/windows_entry.py
+      - name: Smoke-test Windows executables
+        run: |
+          .\dist\LOOP-AI.exe --self-test
+          .\dist\LOOP-AI-CLI.exe doctor
       - uses: actions/upload-artifact@v4
         with:
           name: LOOP-AI-Windows-x64
-          path: dist/LOOP-AI.exe
+          path: dist/LOOP-AI*.exe
           if-no-files-found: error
 
   android:
@@ -68,4 +73,5 @@ jobs:
           generate_release_notes: true
           files: |
             release-assets/LOOP-AI.exe
+            release-assets/LOOP-AI-CLI.exe
             release-assets/app-debug.apk

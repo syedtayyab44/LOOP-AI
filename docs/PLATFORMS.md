@@ -4,11 +4,11 @@
 
 LOOP has two device experiences with different responsibilities:
 
-- **Windows Engine (primary):** Python CLI, repository audit, bounded model-assisted improvement proposals, isolated Git worktrees, and local test execution. CI currently builds a standalone Windows CLI executable.
-- **Android Companion (initial):** a native Kotlin app that displays local device model, Android version/API, CPU architecture, total/available RAM, free/total storage, battery percentage, and an advisory resource profile.
+- **Windows Engine (primary):** Python CLI plus a native Tk desktop workspace for provider-backed chat, visible browser tasks, audit and bounded improvement proposals. CI packages a standalone Windows executable.
+- **Android Companion (initial):** a native Kotlin chat app with OpenAI, DeepSeek and Claude provider connections; API keys are encrypted with Android Keystore.
 - **Android Local Mode (later):** bounded lightweight tasks and optional on-device model inference where the device and runtime support it.
 
-The Android app is currently a diagnostics shell. It is not yet paired with the Windows engine and does not run repository repair, download models, or execute background jobs. Long-running repository repair and builds should initially execute on Windows.
+The Android app now has native provider-backed chat for OpenAI, DeepSeek and Claude. API keys are encrypted using Android Keystore and requests go directly to provider HTTPS APIs. It is not yet paired with the Windows engine; browser task execution, Windows desktop control and cross-device task orchestration are not implemented on Android. Long-running repository repair and builds should initially execute on Windows.
 
 ## Hardware-aware execution
 
@@ -34,11 +34,11 @@ The Python detector does not enumerate AMD/Intel GPUs, benchmark throughput, con
 
 ## Build and release
 
-- Windows: GitHub Actions builds and smoke-tests `LOOP-AI.exe` on Windows x64.
+- Windows: GitHub Actions builds a GUI-first `LOOP-AI.exe` plus a separate `LOOP-AI-CLI.exe`; CI smoke-tests both on Windows x64. The executable includes the desktop workspace, Keyring and Playwright libraries; an installed Edge/Chrome or Playwright Chromium browser is still required for browser tasks.
 - Android: GitHub Actions builds a debug-signed APK from the native Kotlin app.
 - A Git tag matching `v*` triggers both builds and publishes their artifacts together as a GitHub Release.
 - Debug APKs are suitable for testing, not Play Store distribution. A production Android release needs a protected signing key and release build configuration.
-- Windows builds are currently standalone CLI executables, not a signed GUI installer or Windows service.
+- Windows builds include a GUI-first desktop executable and a separate CLI executable; they are not yet a signed installer or Windows service. Double-click `LOOP-AI.exe` to launch the desktop workspace.
 
 ## Remaining platform work
 

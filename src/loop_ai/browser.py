@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import ipaddress
+import socket
 from dataclasses import dataclass
 from typing import Self
 from urllib.parse import urlparse
@@ -34,10 +36,44 @@ class BrowserSession:
                 "python -m pip install -e \".[browser]\""
             ) from exc
         self._playwright = sync_playwright().start()
-        self._browser = self._playwright.chromium.launch(headless=self.headless)
+        self._browser = None
+        launch_errors = []
+        for options in ({'channel': 'msedge'}, {'channel': 'chrome'}, {}):
+            try:
+                self._browser = self._playwright.chromium.launch(headless=self.headless, **options)
+                break
+            except Exception as exc:  # noqa: BLE001
+                launch_errors.append(str(exc))
+        if self._browser is None:
+            self._playwright.stop()
+            raise RuntimeError('No supported browser found. Install Microsoft Edge/Chrome or Playwright Chromium. ' + '; '.join(launch_errors))
         self._context = self._browser.new_context(accept_downloads=False)
+        self._context.route('**/*', self._guard_request)
         self._page = self._context.new_page()
         self._actions = 0
+
+    @staticmethod
+    def _public_http_url(url: str) -> bool:
+        parsed = urlparse(url)
+        if parsed.scheme not in {'http', 'https'} or not parsed.hostname:
+            return False
+        host = parsed.hostname.rstrip('.').casefold()
+        if host in {'localhost', 'metadata.google.internal'} or host.endswith(('.localhost', '.local', '.internal')):
+            return False
+        try:
+            records = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == 'https' else 80), type=socket.SOCK_STREAM)
+            addresses = {record[4][0] for record in records}
+        except OSError:
+            return False
+        if not addresses:
+            return False
+        return all(ipaddress.ip_address(address.split('%', 1)[0]).is_global for address in addresses)
+
+    def _guard_request(self, route) -> None:
+        if not self._public_http_url(route.request.url):
+            route.abort('blockedbyclient')
+            return
+        route.continue_()
 
     def _consume(self) -> None:
         if self._actions >= self.max_actions:
@@ -48,6 +84,8 @@ class BrowserSession:
         parsed = urlparse(url)
         if parsed.scheme not in {"http", "https"} or not parsed.netloc:
             raise BrowserSafetyError("Only absolute HTTP(S) URLs are allowed.")
+        if not self._public_http_url(url):
+            raise BrowserSafetyError("Local, private-network, and non-public destinations are blocked.")
         self._consume()
         self._page.goto(url, wait_until="domcontentloaded", timeout=30_000)
         return f"Opened {self._page.url}"

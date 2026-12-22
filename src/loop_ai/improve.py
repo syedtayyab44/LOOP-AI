@@ -85,7 +85,9 @@ def _audit_summary(report: dict) -> dict:
     }
 
 
-def run_improvement(project: Path, iterations: int = 1) -> dict:
+def run_improvement(
+    project: Path, iterations: int = 1, env: dict[str, str] | None = None
+) -> dict:
     project = project.resolve()
     if not 1 <= iterations <= min(3, MAX_ITERATIONS):
         raise ImprovementError("Improvement iterations must be between 1 and 3.")
@@ -110,7 +112,7 @@ def run_improvement(project: Path, iterations: int = 1) -> dict:
             for number in range(1, iterations + 1):
                 audit = run_audit(worktree)
                 context = _collect_context(worktree)
-                diff = request_patch(audit, context)
+                diff = request_patch(audit, context, env=env) if env is not None else request_patch(audit, context)
                 decision = validate_patch(diff)
                 if not decision.accepted:
                     iteration_results.append({

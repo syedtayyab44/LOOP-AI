@@ -1,103 +1,530 @@
 package com.loopai.app
 
 import android.app.Activity
-import android.app.ActivityManager
-import android.os.BatteryManager
-import android.os.Build
+import android.app.AlertDialog
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.os.Environment
-import android.os.StatFs
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import android.view.Gravity
-import android.view.ViewGroup
-import android.widget.Button
+import android.view.View
+import android.view.inputmethod.InputMethodManager
+import android.widget.ArrayAdapter
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
-import java.util.Locale
+import android.widget.Toast
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.KeyStore
+import java.util.concurrent.Executors
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 class MainActivity : Activity() {
-    private lateinit var details: TextView
+    private val bg = Color.rgb(10, 14, 20)
+    private val panel = Color.rgb(19, 25, 34)
+    private val panel2 = Color.rgb(26, 34, 45)
+    private val border = Color.rgb(43, 54, 69)
+    private val text = Color.rgb(238, 243, 249)
+    private val muted = Color.rgb(145, 158, 175)
+    private val accent = Color.rgb(113, 226, 190)
+    private val executor = Executors.newSingleThreadExecutor()
+    private val conversation = mutableListOf<JSONObject>()
+    private val prefs by lazy { getSharedPreferences("loop_ai_settings", Context.MODE_PRIVATE) }
+    private lateinit var messages: LinearLayout
+    private lateinit var scroll: ScrollView
+    private lateinit var composer: EditText
+    private lateinit var modelButton: TextView
+    private lateinit var statusLabel: TextView
+    private lateinit var sendButton: TextView
+    private var selectedModel = "DeepSeek"
+    private var messageCount = 0
+    private var requestInProgress = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        selectedModel = prefs.getString("provider", "DeepSeek") ?: "DeepSeek"
+        buildWorkspace()
+        statusLabel.text = if (readApiKey(selectedModel).isNullOrBlank()) {
+            "  Ready · Add your provider API key"
+        } else {
+            "  $selectedModel · API key ready"
+        }
+    }
+
+    override fun onDestroy() {
+        executor.shutdownNow()
+        super.onDestroy()
+    }
+
+    private fun buildWorkspace() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(28, 36, 28, 28)
-            setBackgroundColor(0xFF10151D.toInt())
+            setBackgroundColor(bg)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
         }
-        val title = TextView(this).apply {
-            text = "LOOP AI"
-            textSize = 30f
-            setTextColor(0xFF7DE3C3.toInt())
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val menu = label("☰", 22f, text, true).apply {
             gravity = Gravity.CENTER
+            background = rounded(panel2, 12)
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+            setOnClickListener { showWorkspaceMenu() }
         }
-        val subtitle = TextView(this).apply {
-            text = "ANDROID COMPANION  •  v0.1.0"
-            textSize = 12f
-            setTextColor(0xFF9AA8B8.toInt())
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, 0, 0)
+        }
+        brand.addView(label("LOOP AI", 18f, text, true))
+        brand.addView(label("YOUR AI WORKSPACE", 9f, muted, true))
+        modelButton = label("$selectedModel  ▾", 12f, accent, true).apply {
             gravity = Gravity.CENTER
-            setPadding(0, 8, 0, 24)
+            background = rounded(panel2, 18)
+            setPadding(dp(13), dp(10), dp(13), dp(10))
+            setOnClickListener { showModelPicker() }
         }
-        details = TextView(this).apply {
+        top.addView(menu)
+        top.addView(brand, LinearLayout.LayoutParams(0, dp(44), 1f))
+        top.addView(modelButton)
+        root.addView(top)
+
+        val status = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(13), 0, dp(12))
+        }
+        status.addView(label("●", 9f, accent, true))
+        statusLabel = label("  Ready · Add your provider API key", 11f, muted, false)
+        status.addView(statusLabel)
+        status.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        status.addView(label("⋯", 22f, muted, true).apply {
+            setPadding(dp(8), 0, dp(4), 0)
+            setOnClickListener { showWorkspaceMenu() }
+        })
+        root.addView(status)
+        root.addView(View(this).apply { setBackgroundColor(border) }, LinearLayout.LayoutParams(-1, dp(1)))
+
+        scroll = ScrollView(this).apply {
+            isFillViewport = true
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+        messages = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(20), 0, dp(18))
+        }
+        scroll.addView(messages)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val composerPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(panel, 22, border)
+            setPadding(dp(12), dp(12), dp(12), dp(10))
+        }
+        composer = EditText(this).apply {
+            hint = "Message LOOP AI..."
+            setHintTextColor(muted)
+            setTextColor(this@MainActivity.text)
             textSize = 15f
-            setTextColor(0xFFE8EEF5.toInt())
-            setLineSpacing(8f, 1f)
-            setPadding(18, 18, 18, 18)
-            setBackgroundColor(0xFF1B2531.toInt())
+            minLines = 2
+            maxLines = 5
+            gravity = Gravity.TOP
+            background = null
+            setPadding(dp(4), dp(4), dp(4), dp(8))
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEND) {
+                    sendMessage()
+                    true
+                } else false
+            }
         }
-        val refresh = Button(this).apply {
-            text = "Refresh device diagnostics"
-            setOnClickListener { refreshDiagnostics() }
+        composerPanel.addView(composer, LinearLayout.LayoutParams(-1, -2))
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        val note = TextView(this).apply {
-            text = "\nENGINE STATUS\nNot paired — Windows engine connection is not implemented yet. This app currently provides local device diagnostics only."
-            textSize = 13f
-            setTextColor(0xFFFFD28A.toInt())
-            setPadding(4, 20, 4, 4)
+        controls.addView(smallControl("＋") {
+            Toast.makeText(this, "File attachments are not available yet.", Toast.LENGTH_SHORT).show()
+        })
+        controls.addView(smallControl("⚙") { showSettingsInfo() })
+        controls.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        controls.addView(label("Enter to send", 10f, muted, false).apply {
+            setPadding(0, 0, dp(10), 0)
+        })
+        sendButton = label("↑", 20f, bg, true).apply {
+            gravity = Gravity.CENTER
+            background = rounded(accent, 16)
+            setPadding(dp(15), dp(7), dp(15), dp(7))
+            setOnClickListener { sendMessage() }
         }
-        root.addView(title, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        root.addView(subtitle, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        root.addView(details, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        root.addView(refresh, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        root.addView(note, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        setContentView(ScrollView(this).apply { addView(root) })
-        refreshDiagnostics()
+        controls.addView(sendButton)
+        composerPanel.addView(controls)
+        root.addView(composerPanel, LinearLayout.LayoutParams(-1, -2))
+        root.addView(label("LOOP can make mistakes. Verify important information.", 10f, muted, false).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(9), 0, 0)
+        })
+        setContentView(root)
+        showWelcome()
     }
 
-    private fun refreshDiagnostics() {
-        val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
-        val memory = ActivityManager.MemoryInfo()
-        manager.getMemoryInfo(memory)
-        val storage = StatFs(Environment.getDataDirectory().path)
-        val batteryManager = getSystemService(BATTERY_SERVICE) as BatteryManager
-        val battery = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-        val batteryText = if (battery in 0..100) "$battery%" else "Unavailable"
-        val lowMemoryText = if (memory.lowMemory) "Active" else "No"
-        details.text = "DEVICE\n" +
-            Build.MANUFACTURER + " " + Build.MODEL + "\n" +
-            "Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\n" +
-            "Architecture: " + (Build.SUPPORTED_ABIS.firstOrNull() ?: "Unknown") + "\n\n" +
-            "MEMORY\nTotal RAM: " + formatBytes(memory.totalMem) +
-            "\nAvailable RAM: " + formatBytes(memory.availMem) + "\n\n" +
-            "STORAGE\nFree: " + formatBytes(storage.availableBytes) +
-            "\nTotal: " + formatBytes(storage.totalBytes) + "\n\n" +
-            "POWER\nBattery: " + batteryText +
-            "\nLow-memory mode: " + lowMemoryText + "\n\n" +
-            "PROFILE HINT\n" + profileHint(memory.totalMem)
-    }
-
-    private fun profileHint(totalMemory: Long): String {
-        val ramGiB = totalMemory / (1024.0 * 1024.0 * 1024.0)
-        val profile = when {
-            ramGiB < 4.0 -> "Mobile / low-resource — short tasks and compact models."
-            ramGiB < 8.0 -> "Balanced — keep background work limited."
-            else -> "Higher headroom — still respect thermal and battery limits."
+    private fun showWelcome() {
+        val intro = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(8), dp(42), dp(8), dp(24))
         }
-        return profile + "\nNo background engine or model is running."
+        intro.addView(label("◉", 34f, accent, true).apply {
+            gravity = Gravity.CENTER
+            background = rounded(panel2, 24)
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+        })
+        intro.addView(label("What can I help you build?", 25f, text, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(22), 0, dp(8))
+        })
+        intro.addView(label("Ask, create, debug, or explore an idea.", 13f, muted, false).apply {
+            gravity = Gravity.CENTER
+        })
+        messages.addView(intro)
+        val suggestions = listOf("Explain a complex topic", "Help me debug code", "Plan a new project", "Review my ideas")
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        for (pair in suggestions.chunked(2)) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            pair.forEach { prompt ->
+                val chip = label(prompt, 12f, text, false).apply {
+                    background = rounded(panel, 14, border)
+                    setPadding(dp(12), dp(14), dp(8), dp(14))
+                    setOnClickListener {
+                        composer.setText(prompt)
+                        composer.setSelection(composer.text.length)
+                    }
+                }
+                row.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    setMargins(dp(3), dp(4), dp(3), dp(4))
+                })
+            }
+            if (pair.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+            grid.addView(row)
+        }
+        messages.addView(grid)
     }
 
-    private fun formatBytes(value: Long): String {
-        val gib = value / (1024.0 * 1024.0 * 1024.0)
-        return String.format(Locale.US, "%.2f GiB", gib)
+    private fun sendMessage() {
+        val value = composer.text.toString().trim()
+        if (value.isEmpty() || requestInProgress) return
+        if (readApiKey(selectedModel).isNullOrBlank()) {
+            Toast.makeText(this, "Add an API key in Settings first.", Toast.LENGTH_LONG).show()
+            showSettingsInfo()
+            return
+        }
+        if (messageCount == 0) messages.removeAllViews()
+        messageCount++
+        addBubble(value, true)
+        conversation.add(JSONObject().put("role", "user").put("content", value))
+        composer.setText("")
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(composer.windowToken, 0)
+        requestInProgress = true
+        sendButton.isEnabled = false
+        statusLabel.text = "  $selectedModel · Thinking..."
+        val historySnapshot = conversation.map { JSONObject(it.toString()) }
+        executor.execute {
+            try {
+                val reply = requestProviderReply(selectedModel, historySnapshot)
+                conversation.add(JSONObject().put("role", "assistant").put("content", reply))
+                runOnUiThread {
+                    addBubble(reply, false)
+                    statusLabel.text = "  $selectedModel · Connected"
+                    requestInProgress = false
+                    sendButton.isEnabled = true
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    addBubble("Request failed: " + (error.message ?: "Unknown provider error"), false)
+                    statusLabel.text = "  Provider request failed · Check settings/network"
+                    requestInProgress = false
+                    sendButton.isEnabled = true
+                }
+            }
+        }
     }
+
+    private fun requestProviderReply(provider: String, history: List<JSONObject>): String {
+        val apiKey = readApiKey(provider) ?: throw IllegalStateException("API key is not saved.")
+        val model = prefs.getString("model_$provider", defaultModel(provider)) ?: defaultModel(provider)
+        val endpoint = when (provider) {
+            "Claude" -> "https://api.anthropic.com/v1/messages"
+            "DeepSeek" -> "https://api.deepseek.com/v1/chat/completions"
+            else -> "https://api.openai.com/v1/chat/completions"
+        }
+        val body = JSONObject().put("model", model)
+        val payloadMessages = JSONArray()
+        history.takeLast(20).forEach { item ->
+            payloadMessages.put(JSONObject().put("role", item.getString("role")).put("content", item.getString("content")))
+        }
+        if (provider == "Claude") {
+            body.put("max_tokens", 2048)
+            body.put("system", "You are LOOP AI, a helpful and precise assistant. Be honest about actions and capabilities.")
+            body.put("messages", payloadMessages)
+        } else {
+            val allMessages = JSONArray()
+            allMessages.put(JSONObject().put("role", "system").put("content", "You are LOOP AI, a helpful and precise assistant. Be honest about actions and capabilities."))
+            for (i in 0 until payloadMessages.length()) allMessages.put(payloadMessages.getJSONObject(i))
+            body.put("messages", allMessages)
+            body.put("temperature", 0.2)
+        }
+        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 20_000
+            readTimeout = 90_000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            if (provider == "Claude") {
+                setRequestProperty("x-api-key", apiKey)
+                setRequestProperty("anthropic-version", "2023-06-01")
+            } else {
+                setRequestProperty("Authorization", "Bearer $apiKey")
+            }
+        }
+        try {
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val responseText = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            if (status !in 200..299) {
+                val message = try {
+                    JSONObject(responseText).optJSONObject("error")?.optString("message")
+                } catch (_: Exception) {
+                    null
+                }
+                throw IllegalStateException(message ?: "HTTP $status from provider")
+            }
+            val json = JSONObject(responseText)
+            val answer = if (provider == "Claude") {
+                val blocks = json.optJSONArray("content") ?: JSONArray()
+                (0 until blocks.length()).mapNotNull { index ->
+                    blocks.optJSONObject(index)?.takeIf { it.optString("type") == "text" }?.optString("text")
+                }.joinToString("\n")
+            } else {
+                json.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
+            }
+            if (answer.isBlank()) throw IllegalStateException("Provider returned an empty response.")
+            return answer
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun showModelPicker() {
+        val models = arrayOf("DeepSeek", "ChatGPT / OpenAI", "Claude")
+        AlertDialog.Builder(this)
+            .setTitle("Choose a provider")
+            .setItems(models) { _, which ->
+                selectedModel = when (which) {
+                    1 -> "OpenAI"
+                    2 -> "Claude"
+                    else -> "DeepSeek"
+                }
+                prefs.edit().putString("provider", selectedModel).apply()
+                modelButton.text = "$selectedModel  ▾"
+                statusLabel.text = if (readApiKey(selectedModel).isNullOrBlank()) {
+                    "  Add your $selectedModel API key in Settings"
+                } else {
+                    "  $selectedModel · Ready"
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showWorkspaceMenu() {
+        val options = arrayOf("＋  New chat", "◷  Recent chats", "⚙  Settings", "ⓘ  About LOOP AI")
+        AlertDialog.Builder(this)
+            .setTitle("LOOP AI")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> {
+                        messages.removeAllViews()
+                        conversation.clear()
+                        messageCount = 0
+                        showWelcome()
+                    }
+                    1 -> Toast.makeText(this, "Conversation history is kept for this session only.", Toast.LENGTH_SHORT).show()
+                    2 -> showSettingsInfo()
+                    3 -> AlertDialog.Builder(this).setTitle("LOOP AI").setMessage(
+                        "A provider-powered AI chat workspace. Browser and desktop task automation are being developed separately."
+                    ).setPositiveButton("Close", null).show()
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun showSettingsInfo() {
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), 0)
+        }
+        val providers = arrayOf("DeepSeek", "OpenAI", "Claude")
+        val providerSpinner = Spinner(this)
+        providerSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, providers)
+        providerSpinner.setSelection(providers.indexOf(selectedModel).coerceAtLeast(0))
+        form.addView(label("Provider", 12f, muted, true))
+        form.addView(providerSpinner)
+        val modelInput = EditText(this).apply {
+            setText(prefs.getString("model_$selectedModel", defaultModel(selectedModel)))
+            hint = "Model ID"
+            setTextColor(this@MainActivity.text)
+            setHintTextColor(muted)
+            setSingleLine(true)
+        }
+        form.addView(label("Model ID", 12f, muted, true))
+        form.addView(modelInput)
+        val keyInput = EditText(this).apply {
+            hint = "Paste API key"
+            setTextColor(this@MainActivity.text)
+            setHintTextColor(muted)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+        }
+        form.addView(label("API key", 12f, muted, true))
+        form.addView(keyInput)
+        form.addView(label("API key is encrypted with Android Keystore and is not stored as plain text. Provider API usage may incur charges.", 10f, muted, false))
+        AlertDialog.Builder(this)
+            .setTitle("Connect an AI provider")
+            .setView(form)
+            .setPositiveButton("Save securely") { _, _ ->
+                val provider = providerSpinner.selectedItem.toString()
+                val model = modelInput.text.toString().trim().ifBlank { defaultModel(provider) }
+                val apiKey = keyInput.text.toString().trim()
+                try {
+                    if (apiKey.isNotBlank()) saveApiKey(provider, apiKey)
+                    if (readApiKey(provider).isNullOrBlank()) {
+                        Toast.makeText(this, "API key is required for $provider.", Toast.LENGTH_LONG).show()
+                        return@setPositiveButton
+                    }
+                    selectedModel = provider
+                    prefs.edit()
+                        .putString("provider", provider)
+                        .putString("model_$provider", model)
+                        .apply()
+                    modelButton.text = "$selectedModel  ▾"
+                    statusLabel.text = "  $selectedModel · API key stored securely"
+                    Toast.makeText(this, "$provider configured.", Toast.LENGTH_SHORT).show()
+                } catch (error: Exception) {
+                    Toast.makeText(this, "Secure storage error: " + error.message, Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun defaultModel(provider: String): String = when (provider) {
+        "OpenAI" -> "gpt-4.1-mini"
+        "Claude" -> "claude-sonnet-4-5-20250929"
+        else -> "deepseek-chat"
+    }
+
+    private fun getOrCreateEncryptionKey(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val alias = "loop_ai_api_key_aes"
+        val existing = store.getKey(alias, null)
+        if (existing is SecretKey) return existing
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                alias,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    private fun saveApiKey(provider: String, apiKey: String) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateEncryptionKey())
+        val encrypted = cipher.doFinal(apiKey.toByteArray(Charsets.UTF_8))
+        prefs.edit()
+            .putString("key_iv_$provider", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+            .putString("key_data_$provider", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+            .apply()
+    }
+
+    private fun readApiKey(provider: String): String? {
+        val ivValue = prefs.getString("key_iv_$provider", null) ?: return null
+        val dataValue = prefs.getString("key_data_$provider", null) ?: return null
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        val iv = Base64.decode(ivValue, Base64.NO_WRAP)
+        val data = Base64.decode(dataValue, Base64.NO_WRAP)
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateEncryptionKey(), GCMParameterSpec(128, iv))
+        return String(cipher.doFinal(data), Charsets.UTF_8)
+    }
+
+    private fun addBubble(value: String, isUser: Boolean) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = if (isUser) Gravity.END else Gravity.START
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        val bubble = label(value, 14f, text, false).apply {
+            background = rounded(if (isUser) Color.rgb(35, 66, 62) else panel2, 18)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+        row.addView(
+            bubble,
+            LinearLayout.LayoutParams(
+                if (isUser) (resources.displayMetrics.widthPixels * 0.78f).toInt()
+                else (resources.displayMetrics.widthPixels * 0.88f).toInt(),
+                -2
+            )
+        )
+        messages.addView(row)
+        scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+    }
+
+    private fun smallControl(symbol: String, action: () -> Unit): TextView =
+        label(symbol, 19f, muted, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(9), dp(5), dp(9), dp(5))
+            setOnClickListener { action() }
+        }
+
+    private fun label(value: String, size: Float, color: Int, bold: Boolean): TextView =
+        TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            if (bold) setTypeface(typeface, Typeface.BOLD)
+            includeFontPadding = true
+        }
+
+    private fun rounded(color: Int, radius: Int, stroke: Int? = null): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+            if (stroke != null) setStroke(dp(1), stroke)
+        }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }

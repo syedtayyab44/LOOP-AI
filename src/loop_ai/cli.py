@@ -18,6 +18,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="loop", description="LOOP AI ENGINE")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor")
+    commands.add_parser("app", help="Launch the LOOP AI desktop workspace")
     commands.add_parser("hardware", help="Show detected hardware and a safe execution profile")
     commands.add_parser("audit")
     run_parser = commands.add_parser("run")
@@ -31,6 +32,11 @@ def main() -> None:
     agent_parser.add_argument("--task", required=True, help="Natural-language task for the browser agent")
     agent_parser.add_argument("--steps", type=int, default=4)
     args = parser.parse_args()
+    if args.command == "app":
+        from loop_ai.desktop import main as desktop_main
+        desktop_main()
+        return
+
     project = Path.cwd()
 
     if args.command == "doctor":

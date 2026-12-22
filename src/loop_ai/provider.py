@@ -10,11 +10,16 @@ class ProviderError(RuntimeError):
     pass
 
 
-def _chat_completion(prompt: str, system_prompt: str, timeout: int = 45) -> str:
-    provider = os.getenv("LOOP_PROVIDER", "openai").casefold()
-    base_url = os.getenv("LOOP_MODEL_BASE_URL", "").rstrip("/")
-    model = os.getenv("LOOP_MODEL_NAME", "")
-    api_key = os.getenv("LOOP_MODEL_API_KEY", "")
+def _chat_completion(
+    prompt: str, system_prompt: str, timeout: int = 45, env: dict[str, str] | None = None
+) -> str:
+    settings = os.environ.copy()
+    if env:
+        settings.update(env)
+    provider = settings.get("LOOP_PROVIDER", "openai").casefold()
+    base_url = settings.get("LOOP_MODEL_BASE_URL", "").rstrip("/")
+    model = settings.get("LOOP_MODEL_NAME", "")
+    api_key = settings.get("LOOP_MODEL_API_KEY", "")
     if provider == "anthropic" and not base_url:
         base_url = "https://api.anthropic.com"
     if not (base_url and model and api_key):
@@ -82,7 +87,9 @@ def request_review(report: dict) -> str:
     return _chat_completion(prompt, "You are a cautious senior software reviewer.")
 
 
-def request_patch(report: dict, repository_context: str) -> str:
+def request_patch(
+    report: dict, repository_context: str, env: dict[str, str] | None = None
+) -> str:
     prompt = (
         "Propose one small, concrete software improvement as a unified git diff. "
         "Return ONLY the diff, beginning with 'diff --git' or '--- a/'. "
@@ -94,11 +101,11 @@ def request_patch(report: dict, repository_context: str) -> str:
         "AUDIT REPORT:\n" + json.dumps(report, indent=2) +
         "\n\nBOUNDED REPOSITORY CONTEXT:\n" + repository_context
     )
-    result = _chat_completion(
-        prompt,
-        "You are a careful senior software engineer. Output only a valid unified diff.",
-        timeout=90,
-    )
+    system_prompt = "You are a careful senior software engineer. Output only a valid unified diff."
+    if env is None:
+        result = _chat_completion(prompt, system_prompt, timeout=90)
+    else:
+        result = _chat_completion(prompt, system_prompt, timeout=90, env=env)
     if result == "NO_SAFE_CHANGE":
         raise ProviderError("The model found no justified safe change.")
     if result.startswith("```"):
@@ -110,5 +117,26 @@ def request_patch(report: dict, repository_context: str) -> str:
     return result + "\n"
 
 
-def request_agent_plan(prompt: str, system_prompt: str) -> str:
-    return _chat_completion(prompt, system_prompt, timeout=60)
+def request_agent_plan(
+    prompt: str, system_prompt: str, env: dict[str, str] | None = None
+) -> str:
+    return _chat_completion(prompt, system_prompt, timeout=60, env=env)
+
+
+def request_chat(messages: list[dict[str, str]], env: dict[str, str] | None = None) -> str:
+    if not messages or len(messages) > 24:
+        raise ProviderError("Chat history must contain 1-24 messages.")
+    normalized = []
+    for item in messages:
+        role = item.get("role")
+        content = item.get("content")
+        if role not in {"user", "assistant"} or not isinstance(content, str):
+            raise ProviderError("Invalid chat message.")
+        normalized.append({"role": role, "content": content[:12_000]})
+    prompt = json.dumps({"messages": normalized}, ensure_ascii=False)
+    return _chat_completion(
+        prompt,
+        "You are LOOP AI, a helpful and precise assistant. Be honest about actions and capabilities.",
+        timeout=90,
+        env=env,
+    )
