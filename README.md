@@ -22,7 +22,8 @@ Run `loop hardware` to inspect the OS, CPU core count, available RAM and disk sp
 
 Configure an OpenAI-compatible endpoint (OpenAI API or DeepSeek) using local environment variables, or select Claude's native Messages API with `LOOP_PROVIDER=anthropic` (never commit secrets):
 
-- `LOOP_PROVIDER` (`openai` by default; `anthropic` for Claude)\n- `LOOP_MODEL_BASE_URL`
+- `LOOP_PROVIDER` (`openai` by default; `anthropic` for Claude)
+- `LOOP_MODEL_BASE_URL`
 - `LOOP_MODEL_NAME`
 - `LOOP_MODEL_API_KEY`
 
