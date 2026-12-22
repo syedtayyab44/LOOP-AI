@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import tempfile
 from datetime import datetime, timezone
@@ -33,27 +34,43 @@ def _collect_context(project: Path, limit: int = 100_000) -> str:
     chunks: list[str] = []
     used = 0
     count = 0
-    for path in sorted(project.rglob("*")):
-        if any(part in SKIP_DIRS for part in path.parts):
-            continue
-        if not path.is_file() or path.suffix.lower() not in ALLOWED_SUFFIXES:
-            continue
-        name = path.name.lower()
-        if name.startswith(".env") or any(word in name for word in SECRET_WORDS):
-            continue
-        try:
-            content = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeError):
-            continue
-        if len(content) > 20_000:
-            continue
-        block = f"\n--- FILE: {path.relative_to(project).as_posix()} ---\n{content}\n"
-        if used + len(block) > limit or count >= 40:
-            break
-        chunks.append(block)
-        used += len(block)
-        count += 1
+    for root, directories, filenames in os.walk(project):
+        directories[:] = sorted(name for name in directories if name not in SKIP_DIRS)
+        for filename in sorted(filenames):
+            path = Path(root) / filename
+            if path.suffix.lower() not in ALLOWED_SUFFIXES:
+                continue
+            name = path.name.lower()
+            if name.startswith(".env") or any(word in name for word in SECRET_WORDS):
+                continue
+            try:
+                content = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeError):
+                continue
+            if len(content) > 20_000:
+                continue
+            block = f"\n--- FILE: {path.relative_to(project).as_posix()} ---\n{content}\n"
+            if used + len(block) > limit or count >= 40:
+                return "".join(chunks)
+            chunks.append(block)
+            used += len(block)
+            count += 1
     return "".join(chunks)
+
+
+def _audit_summary(report: dict) -> dict:
+    return {
+        "passed": report["passed"],
+        "checks": [
+            {
+                "name": check["name"],
+                "passed": check["passed"],
+                "returncode": check["returncode"],
+                "output": check["output"],
+            }
+            for check in report["checks"]
+        ],
+    }
 
 
 def run_improvement(project: Path, iterations: int = 1) -> dict:
@@ -71,8 +88,8 @@ def run_improvement(project: Path, iterations: int = 1) -> dict:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     proposal_dir = project / ".loop" / "proposals"
     proposal_dir.mkdir(parents=True, exist_ok=True)
-    patch_parts: list[str] = []
     iteration_results: list[dict] = []
+    final_diff = ""
 
     with tempfile.TemporaryDirectory(prefix="loop-ai-worktree-") as temporary:
         worktree = Path(temporary) / "workspace"
@@ -120,16 +137,16 @@ def run_improvement(project: Path, iterations: int = 1) -> dict:
                     iteration_results.append({
                         "iteration": number, "accepted": False,
                         "reason": "Candidate failed verification; it was reverted in the disposable worktree.",
-                        "verification": verification,
+                        "verification": _audit_summary(verification),
                     })
                     break
 
-                patch_parts.append(diff)
                 iteration_results.append({
                     "iteration": number, "accepted": True,
                     "files": list(decision.files), "verification_passed": True,
-                    "report": verification,
+                    "verification": _audit_summary(verification),
                 })
+            final_diff = _git(worktree, "diff", base_sha).stdout
         finally:
             subprocess.run(
                 ["git", "worktree", "remove", "--force", str(worktree)],
@@ -140,14 +157,14 @@ def run_improvement(project: Path, iterations: int = 1) -> dict:
                 capture_output=True, text=True, timeout=30, check=False,
             )
 
-    if not patch_parts:
+    if not final_diff.strip():
         raise ImprovementError(
-            "No verified improvement was produced. Inspect the iteration report and model configuration."
+            "No verified improvement was produced. Check the iteration result and model configuration."
         )
 
     patch_path = proposal_dir / f"loop-proposal-{stamp}.diff"
     report_path = proposal_dir / f"loop-proposal-{stamp}.json"
-    patch_path.write_text("\n".join(patch_parts), encoding="utf-8")
+    patch_path.write_text(final_diff, encoding="utf-8")
     report = {
         "created_at": datetime.now(timezone.utc).isoformat(),
         "base_commit": base_sha,
