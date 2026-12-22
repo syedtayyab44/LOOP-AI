@@ -71,4 +71,5 @@ jobs:
           files: |
             release-assets/LOOP-AI.exe
             release-assets/LOOP-AI-CLI.exe
+            release-assets/LOOP-AI-CLI.exe
             release-assets/app-debug.apk
