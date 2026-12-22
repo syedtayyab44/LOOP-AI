@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import json
-from typing import Any
 
 import loop_ai.browser
 import loop_ai.provider
+from typing import Any
 
 
 SYSTEM = """You are LOOP, a cautious browser task agent operating a visible browser.
