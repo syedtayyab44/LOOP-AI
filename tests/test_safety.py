@@ -23,5 +23,25 @@ def test_rejects_private_key_files() -> None:
     assert not validate_patch(diff).accepted
 
 
+def test_rejects_environment_files() -> None:
+    diff = "--- a/.env\n+++ b/.env\n@@ -1 +1 @@\n-a\n+b\n"
+    assert not validate_patch(diff).accepted
+
+
+def test_rejects_workflow_changes() -> None:
+    diff = "--- a/.github/workflows/ci.yml\n+++ b/.github/workflows/ci.yml\n@@ -1 +1 @@\n-a\n+b\n"
+    assert not validate_patch(diff).accepted
+
+
+def test_rejects_windows_path_syntax() -> None:
+    diff = "--- a/C:\\temp\\bad.py\n+++ b/C:\\temp\\bad.py\n@@ -1 +1 @@\n-a\n+b\n"
+    assert not validate_patch(diff).accepted
+
+
+def test_rejects_symlink_changes() -> None:
+    diff = "diff --git a/link b/link\nnew file mode 120000\n--- /dev/null\n+++ b/link\n@@ -0,0 +1 @@\n+target\n"
+    assert not validate_patch(diff).accepted
+
+
 def test_rejects_empty_diff() -> None:
     assert not validate_patch("").accepted
