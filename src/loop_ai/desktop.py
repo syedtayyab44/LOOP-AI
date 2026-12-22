@@ -9,8 +9,8 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 from loop_ai.agent import run_browser_task
-from loop_ai.project import ProjectBuildError, build_project
 from loop_ai.improve import ImprovementError, run_improvement
+from loop_ai.project import ProjectBuildError, build_project
 from loop_ai.provider import ProviderError, request_chat
 from loop_ai.runtime import TaskQueue
 
