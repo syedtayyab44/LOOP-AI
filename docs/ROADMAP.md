@@ -32,13 +32,14 @@
 - [x] Keep original source tree unchanged; never auto-merge or auto-push
 
 ## Release 0.25: Browser task agent (in progress)
-- [ ] Visible Playwright browser control with bounded action and planning budgets
-- [ ] Safe navigation, page reading, ordinary form fill, and guarded clicks
-- [ ] Block credentials, payment fields, downloads, form submission, and destructive actions
-- [ ] OpenAI-compatible model support for ChatGPT API and DeepSeek
-- [ ] Native Anthropic Messages API support for Claude
-- [ ] Browser task integration tests and CI verification
-- [ ] Windows desktop application control and Android-to-Windows pairing (not implemented)
+- [x] Visible Playwright browser controller with bounded action and planning budgets (code implemented; live-browser smoke test pending)
+- [x] HTTP/HTTPS navigation, page reading, ordinary form fill, and guarded clicks
+- [x] Block credential/payment/OTP fields, downloads, form submission, and common destructive actions
+- [x] OpenAI-compatible model support for OpenAI API and DeepSeek
+- [x] Native Anthropic Messages API support for Claude
+- [x] Planner and browser safety unit tests; CI passes
+- [ ] Live Playwright end-to-end browser smoke test on Windows
+- [ ] Windows desktop application control and Android-to-Windows pairing
 
 ## Release 0.3: Measured improvement
 - [ ] Benchmark baselines and regression comparisons
@@ -56,7 +57,7 @@
 
 ## Verification evidence
 
-- CI: [22 tests passed and Ruff passed](https://github.com/syedtayyab44/LOOP-AI/actions/runs/51077157865).
-- Cross-platform build: [Windows executable and Android APK uploaded as workflow artifacts](https://github.com/syedtayyab44/LOOP-AI/actions/runs/51077157752).
+- CI: [30 tests passed and Ruff passed](https://github.com/syedtayyab44/LOOP-AI/actions/runs/51079869560) on commit `d7c88367`.
+- Cross-platform build: [Windows x64 executable smoke test passed and Android debug APK built](https://github.com/syedtayyab44/LOOP-AI/actions/runs/51079869544). Artifacts are attached to that workflow run.
 
 A roadmap checkbox is not a claim of implementation. Each item moves to complete only after code, tests, and CI evidence exist. A GitHub Release is published only after a version tag triggers both platform builds successfully.
