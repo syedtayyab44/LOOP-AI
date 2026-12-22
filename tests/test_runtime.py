@@ -34,3 +34,12 @@ def test_recovery_requeues_expired_running_tasks(tmp_path):
         db.execute("UPDATE tasks SET lease_until=0 WHERE id=?", (task_id,))
     assert queue.recover() == 1
     assert queue.get(task_id)["status"] == "queued"
+
+
+def test_cancelled_running_task_has_cancelled_terminal_state(tmp_path):
+    queue = TaskQueue(tmp_path / "queue.sqlite3")
+    task_id = queue.enqueue("browser", {})
+    queue.claim(task_id)
+    assert queue.cancel(task_id)
+    queue.fail(task_id, "cancelled by user")
+    assert queue.get(task_id)["status"] == "cancelled"
