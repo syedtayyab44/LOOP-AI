@@ -484,7 +484,7 @@ class MainActivity : Activity() {
     private fun showProjectBuilderDialog() {
         val promptInput = EditText(this).apply {
             hint = "Describe the app, website, API or tool you want LOOP to create"
-            setTextColor(text)
+            setTextColor(this@MainActivity.text)
             setHintTextColor(muted)
             minLines = 4
             maxLines = 8
@@ -549,7 +549,7 @@ Rules: provide 1 to 40 text files; each file at most 128000 UTF-8 bytes; total a
                     val parts = path.split('/')
                     val lower = path.lowercase()
                     if (path.isBlank() || path.length > 240 || path.startsWith('/') ||
-                        path.contains('\\\\') || path.contains(':') ||
+                        path.contains('\\') || path.contains(':') ||
                         parts.any { it.isBlank() || it == "." || it == ".." } ||
                         lower == ".git" || lower.startsWith(".git/") ||
                         parts.any { it.equals(".env", true) || it.startsWith(".env.", true) } ||
