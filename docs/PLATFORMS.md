@@ -5,7 +5,7 @@
 LOOP has two device experiences with different responsibilities:
 
 - **Windows Engine (primary):** Python CLI plus a native Tk desktop workspace for provider-backed chat, visible browser tasks, audit and bounded improvement proposals. CI packages a standalone Windows executable.
-- **Android Companion (initial):** a native Kotlin app that displays local device model, Android version/API, CPU architecture, total/available RAM, free/total storage, battery percentage, and an advisory resource profile.
+- **Android Companion (initial):** a native Kotlin chat app with OpenAI, DeepSeek and Claude provider connections; API keys are encrypted with Android Keystore.
 - **Android Local Mode (later):** bounded lightweight tasks and optional on-device model inference where the device and runtime support it.
 
 The Android app now has native provider-backed chat for OpenAI, DeepSeek and Claude. API keys are encrypted using Android Keystore and requests go directly to provider HTTPS APIs. It is not yet paired with the Windows engine; browser task execution, Windows desktop control and cross-device task orchestration are not implemented on Android. Long-running repository repair and builds should initially execute on Windows.
@@ -38,7 +38,7 @@ The Python detector does not enumerate AMD/Intel GPUs, benchmark throughput, con
 - Android: GitHub Actions builds a debug-signed APK from the native Kotlin app.
 - A Git tag matching `v*` triggers both builds and publishes their artifacts together as a GitHub Release.
 - Debug APKs are suitable for testing, not Play Store distribution. A production Android release needs a protected signing key and release build configuration.
-- Windows builds are currently standalone CLI executables, not a signed GUI installer or Windows service.
+- Windows builds include a GUI-first desktop executable and a separate CLI executable; they are not yet a signed installer or Windows service. Double-click `LOOP-AI.exe` to launch the desktop workspace.
 
 ## Remaining platform work
 
