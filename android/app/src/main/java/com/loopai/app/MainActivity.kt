@@ -357,11 +357,9 @@ class MainActivity : Activity() {
         } else {
             configuredModel
         }
-        val endpoint = when (provider) {
-            "Claude" -> "https://api.anthropic.com/v1/messages"
-            "DeepSeek" -> "https://api.deepseek.com/v1/chat/completions"
-            else -> "https://api.openai.com/v1/chat/completions"
-        }
+        val endpoint = providerEndpoint(provider)
+        if (endpoint.isBlank()) throw IllegalStateException("Configure a valid HTTPS endpoint for $provider.")
+
         val body = JSONObject().put("model", model)
         val payloadMessages = JSONArray()
         history.takeLast(20).forEach { item ->
@@ -421,13 +419,24 @@ class MainActivity : Activity() {
     }
 
     private fun showModelPicker() {
-        val models = arrayOf("DeepSeek", "ChatGPT / OpenAI", "Claude")
+        val models = arrayOf(
+            "DeepSeek", "ChatGPT / OpenAI", "Claude", "Groq",
+            "OpenRouter", "Together AI", "Mistral", "Fireworks AI", "xAI",
+            "Custom (OpenAI-compatible)"
+        )
         AlertDialog.Builder(this)
             .setTitle("Choose a provider")
             .setItems(models) { _, which ->
                 selectedModel = when (which) {
                     1 -> "OpenAI"
                     2 -> "Claude"
+                    3 -> "Groq"
+                    4 -> "OpenRouter"
+                    5 -> "Together AI"
+                    6 -> "Mistral"
+                    7 -> "Fireworks AI"
+                    8 -> "xAI"
+                    9 -> "Custom"
                     else -> "DeepSeek"
                 }
                 prefs.edit().putString("provider", selectedModel).apply()
@@ -470,7 +479,10 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(12), dp(20), 0)
         }
-        val providers = arrayOf("DeepSeek", "OpenAI", "Claude")
+        val providers = arrayOf(
+            "DeepSeek", "OpenAI", "Claude", "Groq", "OpenRouter",
+            "Together AI", "Mistral", "Fireworks AI", "xAI", "Custom"
+        )
         val providerSpinner = Spinner(this)
         providerSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, providers)
         providerSpinner.setSelection(providers.indexOf(selectedModel).coerceAtLeast(0))
@@ -497,6 +509,29 @@ class MainActivity : Activity() {
         }
         form.addView(label("Model ID", 12f, muted, true))
         form.addView(modelInput)
+        val endpointInput = EditText(this).apply {
+            setText(prefs.getString("endpoint_$selectedModel", ""))
+            hint = "Custom HTTPS base URL (Custom provider only)"
+            setTextColor(this@MainActivity.text)
+            setHintTextColor(muted)
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        providerSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+            override fun onItemSelected(
+                parent: android.widget.AdapterView<*>?,
+                view: View?,
+                position: Int,
+                id: Long
+            ) {
+                val provider = providers[position]
+                modelInput.setText(prefs.getString("model_$provider", defaultModel(provider)))
+                endpointInput.setText(prefs.getString("endpoint_$provider", ""))
+            }
+        }
+        form.addView(label("Custom API base URL (optional)", 12f, muted, true))
+        form.addView(endpointInput)
         val keyInput = EditText(this).apply {
             hint = "Paste API keys (one per line; replaces this provider's key pool)"
             setTextColor(this@MainActivity.text)
@@ -517,6 +552,7 @@ class MainActivity : Activity() {
             .setPositiveButton("Save securely") { _, _ ->
                 val provider = providerSpinner.selectedItem.toString()
                 val model = modelInput.text.toString().trim().ifBlank { defaultModel(provider) }
+                val customEndpoint = endpointInput.text.toString().trim()
                 val pastedKeys = keyInput.text.toString()
                     .lineSequence()
                     .map { it.trim() }
@@ -534,6 +570,7 @@ class MainActivity : Activity() {
                     prefs.edit()
                         .putString("provider", provider)
                         .putString("model_$provider", model)
+                        .putString("endpoint_$provider", customEndpoint)
                         .apply()
                     modelButton.text = "$selectedModel  ▾"
                     statusLabel.text = "  $selectedModel · API key stored securely"
@@ -553,7 +590,33 @@ class MainActivity : Activity() {
     private fun defaultModel(provider: String): String = when (provider) {
         "OpenAI" -> "gpt-4.1-mini"
         "Claude" -> "claude-sonnet-4-5-20250929"
+        "Groq" -> "llama-3.3-70b-versatile"
+        "OpenRouter" -> "openai/gpt-4o-mini"
+        "Together AI" -> "meta-llama/Llama-3.3-70B-Instruct-Turbo"
+        "Mistral" -> "mistral-small-latest"
+        "Fireworks AI" -> "accounts/fireworks/models/llama-v3p3-70b-instruct"
+        "xAI" -> "grok-3-mini"
         else -> "deepseek-chat"
+    }
+
+    private fun providerEndpoint(provider: String): String {
+        val builtIn = when (provider) {
+            "Claude" -> "https://api.anthropic.com/v1/messages"
+            "DeepSeek" -> "https://api.deepseek.com/v1/chat/completions"
+            "OpenAI" -> "https://api.openai.com/v1/chat/completions"
+            "Groq" -> "https://api.groq.com/openai/v1/chat/completions"
+            "OpenRouter" -> "https://openrouter.ai/api/v1/chat/completions"
+            "Together AI" -> "https://api.together.xyz/v1/chat/completions"
+            "Mistral" -> "https://api.mistral.ai/v1/chat/completions"
+            "Fireworks AI" -> "https://api.fireworks.ai/inference/v1/chat/completions"
+            "xAI" -> "https://api.x.ai/v1/chat/completions"
+            "Custom" -> prefs.getString("endpoint_Custom", "").orEmpty().trim()
+            else -> ""
+        }
+        if (provider != "Custom") return builtIn
+        if (!builtIn.startsWith("https://")) return ""
+        return if (builtIn.endsWith("/chat/completions")) builtIn
+            else builtIn.trimEnd('/') + "/chat/completions"
     }
 
     private fun getOrCreateEncryptionKey(): SecretKey {
