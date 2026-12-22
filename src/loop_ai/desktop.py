@@ -61,6 +61,7 @@ class LoopDesktop:
         self.history: list[dict[str, str]] = []
         self.busy = False
         self.cancel_event: threading.Event | None = None
+        self.active_task_id: str | None = None
         self.task_queue = TaskQueue(_config_dir() / "tasks.sqlite3")
         self.task_queue.recover()
         self._style()
@@ -273,12 +274,15 @@ class LoopDesktop:
             return
         task_id = self.task_queue.enqueue("browser", {"task": task})
         self.cancel_event = threading.Event()
+        self.active_task_id = task_id
         self._write(self.agent_output, f"\n> TASK: {task}\nQueued as {task_id}. Starting visible browser session...\n")
         self._start_worker("agent", lambda: self._agent_worker(task_id, task))
 
     def _cancel_task(self) -> None:
         if self.cancel_event is not None:
             self.cancel_event.set()
+            if self.active_task_id:
+                self.task_queue.cancel(self.active_task_id)
             self.status.configure(text="Cancellation requested • stopping at the next safe checkpoint")
             self._write(self.activity_output, "Cancellation requested by user.\n")
 
