@@ -284,7 +284,7 @@ class LoopDesktop:
 
     def _agent_worker(self, task_id: str, task: str) -> None:
         try:
-            claimed = self.task_queue.claim()
+            claimed = self.task_queue.claim(task_id)
             if not claimed or claimed["id"] != task_id:
                 raise RuntimeError("Task queue could not claim the newly queued task.")
             env = self._credentials()
