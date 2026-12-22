@@ -72,6 +72,7 @@ class MainActivity : Activity() {
         val batteryManager = getSystemService(BATTERY_SERVICE) as BatteryManager
         val battery = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         val batteryText = if (battery in 0..100) "$battery%" else "Unavailable"
+        val lowMemoryText = if (memory.lowMemory) "Active" else "No"
         details.text = "DEVICE\n" +
             Build.MANUFACTURER + " " + Build.MODEL + "\n" +
             "Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\n" +
@@ -81,7 +82,7 @@ class MainActivity : Activity() {
             "STORAGE\nFree: " + formatBytes(storage.availableBytes) +
             "\nTotal: " + formatBytes(storage.totalBytes) + "\n\n" +
             "POWER\nBattery: " + batteryText +
-            "\nLow-memory mode: " + if (memory.lowMemory) "Active" else "No" + "\n\n" +
+            "\nLow-memory mode: " + lowMemoryText + "\n\n" +
             "PROFILE HINT\n" + profileHint(memory.totalMem)
     }
 
