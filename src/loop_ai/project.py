@@ -112,7 +112,7 @@ def build_project(prompt: str, output: Path, env: dict[str, str] | None = None) 
             destination.parent.mkdir(parents=True, exist_ok=True)
             if destination.exists() or destination.is_symlink():
                 raise ProjectBuildError(f"Refusing to overwrite existing path: {relative}")
-            destination.write_text(content, encoding="utf-8", newline="\\n")
+            destination.write_text(content, encoding="utf-8", newline="\n")
     except (ProviderError, json.JSONDecodeError, OSError, ValueError) as exc:
         raise ProjectBuildError(f"Project generation stopped safely: {exc}") from exc
     return {
