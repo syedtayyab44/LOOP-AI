@@ -353,6 +353,11 @@ class LoopDesktop:
                     self._write(self.agent_output, rendered + "\n")
                     self._write(self.activity_output, "Browser task finished. See Browser Agent for the full report.\n")
                     self.status.configure(text=f"Browser task finished • completed={payload.get('completed')}")
+                elif kind == "project_ok":
+                    rendered = json.dumps(payload, indent=2, ensure_ascii=False)
+                    self._write(self.project_output_log, rendered + "\n")
+                    self._write(self.activity_output, "Project generation finished with static verification.\n")
+                    self.status.configure(text=f"Project generated • files={payload.get('file_count')}")
                 else:
                     self._append_chat("LOOP", f"Task stopped: {payload}", "system")
                     self._write(self.agent_output, f"\nSTOPPED: {payload}\n")
