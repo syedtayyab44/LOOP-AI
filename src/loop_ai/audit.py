@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -19,12 +20,12 @@ class CheckResult:
     output: str
 
 
-def _run_check(name: str, command: list[str], cwd: Path) -> CheckResult:
+def _run_check(name: str, command: list[str], cwd: Path, env: dict[str, str]) -> CheckResult:
     available = shutil.which(command[0]) is not None or command[0] == sys.executable
     if not available:
         return CheckResult(name, command, False, False, None, f"{command[0]} not found")
     try:
-        proc = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=300, check=False)
+        proc = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=300, check=False, env=env)
         output = (proc.stdout + "\n" + proc.stderr).strip()[-12000:]
         return CheckResult(name, command, True, proc.returncode == 0, proc.returncode, output)
     except subprocess.TimeoutExpired:
@@ -33,9 +34,16 @@ def _run_check(name: str, command: list[str], cwd: Path) -> CheckResult:
 
 def run_audit(project: Path) -> dict:
     project = project.resolve()
+    environment = os.environ.copy()
+    source_path = project / "src"
+    if source_path.is_dir():
+        current_pythonpath = environment.get("PYTHONPATH")
+        environment["PYTHONPATH"] = os.pathsep.join(
+            [str(source_path), current_pythonpath] if current_pythonpath else [str(source_path)]
+        )
     checks = [
-        _run_check("pytest", [sys.executable, "-m", "pytest"], project),
-        _run_check("ruff", [sys.executable, "-m", "ruff", "check", "."], project),
+        _run_check("pytest", [sys.executable, "-m", "pytest"], project, environment),
+        _run_check("ruff", [sys.executable, "-m", "ruff", "check", "."], project, environment),
     ]
     report = {
         "created_at": datetime.now(UTC).isoformat(),
