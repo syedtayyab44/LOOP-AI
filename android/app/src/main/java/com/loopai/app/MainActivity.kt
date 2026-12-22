@@ -139,7 +139,7 @@ class MainActivity : Activity() {
         composer = EditText(this).apply {
             hint = "Message LOOP AI..."
             setHintTextColor(muted)
-            setTextColor(text)
+            setTextColor(this@MainActivity.text)
             textSize = 15f
             minLines = 2
             maxLines = 5
@@ -391,7 +391,7 @@ class MainActivity : Activity() {
         val modelInput = EditText(this).apply {
             setText(prefs.getString("model_$selectedModel", defaultModel(selectedModel)))
             hint = "Model ID"
-            setTextColor(text)
+            setTextColor(this@MainActivity.text)
             setHintTextColor(muted)
             setSingleLine(true)
         }
@@ -399,7 +399,7 @@ class MainActivity : Activity() {
         form.addView(modelInput)
         val keyInput = EditText(this).apply {
             hint = "Paste API key"
-            setTextColor(text)
+            setTextColor(this@MainActivity.text)
             setHintTextColor(muted)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
             setSingleLine(true)
