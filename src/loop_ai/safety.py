@@ -63,7 +63,7 @@ def validate_patch(diff: str) -> PatchDecision:
 
     paths: list[str] = []
     for line in diff.splitlines():
-        if not (line.startswith("+++ ") or line.startswith("--- ")):
+        if not (line.startswith(("+++ ", "--- "))):
             continue
         raw = line[4:].split("\t", 1)[0]
         normalized, error = _validate_path(raw)
