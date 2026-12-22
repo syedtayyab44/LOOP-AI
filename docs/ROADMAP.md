@@ -15,17 +15,21 @@
 - [x] Optional NVIDIA GPU discovery through nvidia-smi
 - [x] Conservative hardware profile hints and CLI output
 - [x] Define Windows engine and Android companion architecture
+- [x] Windows x64 CLI executable build and smoke test
+- [x] Android debug APK build and native device diagnostics screen
 - [ ] Add AMD/Intel GPU discovery and real workload benchmarks
 - [ ] Enforce adaptive CPU/RAM/battery budgets in task execution
 
 ## Release 0.2: Controlled repair proposals
-- [ ] Build a repository map without reading secret files
-- [ ] Collect failing test output and relevant source context
-- [ ] Ask configured model for a unified diff
-- [ ] Validate diff with the safety policy
-- [ ] Apply only in a disposable Git worktree after explicit opt-in
-- [ ] Run tests and static checks after applying
-- [ ] Export a patch artifact; never auto-merge
+- [x] Build a bounded repository context while excluding secret files and symlinks
+- [x] Redact common embedded API-key/password assignments from model context
+- [x] Collect audit failures and relevant source context
+- [x] Ask configured model for a unified diff
+- [x] Validate diff with the safety policy
+- [x] Apply candidates only in a disposable Git worktree after the user runs the command
+- [x] Run tests and static checks against the worktree source, not the original checkout
+- [x] Revert failed candidates and export only verified patches
+- [x] Keep original source tree unchanged; never auto-merge or auto-push
 
 ## Release 0.3: Measured improvement
 - [ ] Benchmark baselines and regression comparisons
@@ -41,4 +45,9 @@
 - [ ] Observability dashboard and alerts
 - [ ] Threat model and independent security review
 
-A roadmap checkbox is not a claim of implementation. Each item moves to complete only after code, tests, and CI evidence exist.
+## Verification evidence
+
+- CI: [22 tests passed and Ruff passed](https://github.com/syedtayyab44/LOOP-AI/actions/runs/51076471600).
+- Cross-platform build: [Windows executable and Android APK uploaded as workflow artifacts](https://github.com/syedtayyab44/LOOP-AI/actions/runs/51076343109).
+
+A roadmap checkbox is not a claim of implementation. Each item moves to complete only after code, tests, and CI evidence exist. A GitHub Release is published only after a version tag triggers both platform builds successfully.
