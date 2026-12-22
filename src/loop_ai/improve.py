@@ -9,7 +9,7 @@ from pathlib import Path
 
 from loop_ai.audit import run_audit
 from loop_ai.policy import MAX_ITERATIONS
-from loop_ai.provider import ProviderError, request_patch
+from loop_ai.provider import request_patch
 from loop_ai.safety import validate_patch
 
 SKIP_DIRS = {".git", ".loop", ".venv", "venv", "node_modules", "__pycache__", "dist", "build"}
