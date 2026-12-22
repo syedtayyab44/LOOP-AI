@@ -6,9 +6,9 @@ import queue
 import threading
 import tkinter as tk
 from pathlib import Path
-from tkinter import messagebox, simpledialog, ttk
+from tkinter import messagebox, ttk
 
-from loop_ai.agent import AgentError, run_browser_task
+from loop_ai.agent import run_browser_task
 from loop_ai.provider import ProviderError, request_chat
 
 APP_BG = "#0b1017"
@@ -204,7 +204,7 @@ class LoopDesktop:
                 elif not keyring.get_password("loop-ai-engine", name):
                     messagebox.showerror("API key required", "Paste an API key for this provider.", parent=dialog)
                     return
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 messagebox.showerror("Secure storage error", str(exc), parent=dialog)
                 return
             self.config.update(provider=name, api_provider=api_provider, base_url=base_url, model=model.get().strip() or default_model)
