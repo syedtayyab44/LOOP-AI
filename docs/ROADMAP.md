@@ -53,6 +53,7 @@
 - [ ] Model/provider adapters and cost accounting
 - [x] Cooperative cancellation for active browser tasks
 - [ ] End-to-end retry budgets and automatic crash recovery/resumption
+- [x] Windows desktop UI for bounded self-improvement proposals (proposal-only; no automatic merge/push)
 - [ ] Human-approved GitHub pull requests
 
 ## Release 1.0: Reliable agent operations
