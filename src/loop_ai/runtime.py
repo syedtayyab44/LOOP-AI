@@ -57,11 +57,14 @@ class TaskQueue:
             db.execute("UPDATE tasks SET status='queued', updated=? WHERE status='cancel_requested'", (now,))
         return len(rows)
 
-    def claim(self) -> dict[str, Any] | None:
+    def claim(self, task_id: str | None = None) -> dict[str, Any] | None:
         now = time.time()
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            row = db.execute("SELECT * FROM tasks WHERE status='queued' ORDER BY created LIMIT 1").fetchone()
+            if task_id:
+                row = db.execute("SELECT * FROM tasks WHERE id=? AND status='queued'", (task_id,)).fetchone()
+            else:
+                row = db.execute("SELECT * FROM tasks WHERE status='queued' ORDER BY created LIMIT 1").fetchone()
             if row is None:
                 return None
             db.execute("UPDATE tasks SET status='running', updated=?, lease_until=? WHERE id=? AND status='queued'",
