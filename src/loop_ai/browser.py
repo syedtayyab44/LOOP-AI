@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 import ipaddress
 import socket
+from dataclasses import dataclass
 from typing import Self
 from urllib.parse import urlparse
 
@@ -37,15 +37,16 @@ class BrowserSession:
             ) from exc
         self._playwright = sync_playwright().start()
         self._browser = None
+        launch_errors = []
         for options in ({'channel': 'msedge'}, {'channel': 'chrome'}, {}):
             try:
                 self._browser = self._playwright.chromium.launch(headless=self.headless, **options)
                 break
-            except Exception:
-                continue
+            except Exception as exc:  # noqa: BLE001
+                launch_errors.append(str(exc))
         if self._browser is None:
             self._playwright.stop()
-            raise RuntimeError('No supported browser found. Install Microsoft Edge/Chrome or Playwright Chromium.')
+            raise RuntimeError('No supported browser found. Install Microsoft Edge/Chrome or Playwright Chromium. ' + '; '.join(launch_errors))
         self._context = self._browser.new_context(accept_downloads=False)
         self._context.route('**/*', self._guard_request)
         self._page = self._context.new_page()
