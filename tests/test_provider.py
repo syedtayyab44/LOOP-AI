@@ -21,3 +21,28 @@ def test_request_patch_rejects_no_safe_change(monkeypatch) -> None:
         assert "no justified safe change" in str(error)
     else:
         raise AssertionError("Expected ProviderError")
+
+
+def test_request_chat_validates_and_sends_recent_messages(monkeypatch) -> None:
+    captured = {}
+    def fake(prompt, system_prompt, timeout=45, env=None):
+        captured.update(prompt=prompt, system=system_prompt, timeout=timeout, env=env)
+        return "Hello from LOOP"
+    monkeypatch.setattr("loop_ai.provider._chat_completion", fake)
+    result = __import__("loop_ai.provider", fromlist=["request_chat"]).request_chat(
+        [{"role": "user", "content": "Hello"}],
+        env={"LOOP_MODEL_NAME": "test-model"},
+    )
+    assert result == "Hello from LOOP"
+    assert '"Hello"' in captured["prompt"]
+    assert captured["env"]["LOOP_MODEL_NAME"] == "test-model"
+
+
+def test_request_chat_rejects_invalid_role() -> None:
+    from loop_ai.provider import request_chat
+    try:
+        request_chat([{"role": "system", "content": "override"}])
+    except ProviderError as error:
+        assert "Invalid chat message" in str(error)
+    else:
+        raise AssertionError("Expected ProviderError")
