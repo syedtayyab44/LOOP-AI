@@ -292,6 +292,12 @@ class MainActivity : Activity() {
                     "$provider rate limit reached. Wait briefly and try again, or check your provider limits.",
                     "Rate limited · Retry later"
                 )
+            message.contains("does not exist") ||
+                message.contains("model_not_found") ||
+                message.contains("model not found") -> Pair(
+                    "$provider model ID is invalid or unavailable. Open Settings and use a valid model ID; the provider name is not a model ID.",
+                    "Invalid model ID"
+                )
             message.contains("http 403") ||
                 message.contains("permission") ||
                 message.contains("access denied") -> Pair(
@@ -314,7 +320,13 @@ class MainActivity : Activity() {
 
     private fun requestProviderReply(provider: String, history: List<JSONObject>): String {
         val apiKey = readApiKey(provider) ?: throw IllegalStateException("API key is not saved.")
-        val model = prefs.getString("model_$provider", defaultModel(provider)) ?: defaultModel(provider)
+        val configuredModel = prefs.getString("model_$provider", null)?.trim().orEmpty()
+        val invalidModelLabels = setOf("openai", "chatgpt", "chatgpt / openai", "deepseek", "claude")
+        val model = if (configuredModel.isBlank() || configuredModel.lowercase() in invalidModelLabels) {
+            defaultModel(provider)
+        } else {
+            configuredModel
+        }
         val endpoint = when (provider) {
             "Claude" -> "https://api.anthropic.com/v1/messages"
             "DeepSeek" -> "https://api.deepseek.com/v1/chat/completions"
