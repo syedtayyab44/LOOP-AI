@@ -4,6 +4,7 @@ import datetime
 import json
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -59,6 +60,14 @@ def _collect_context(project: Path, limit: int = 100_000) -> str:
             used += len(block)
             count += 1
     return "".join(chunks)
+
+
+def _clear_bytecode_caches(project: Path) -> None:
+    for root, directories, _ in os.walk(project):
+        if "__pycache__" in directories:
+            shutil.rmtree(Path(root) / "__pycache__", ignore_errors=True)
+            directories.remove("__pycache__")
+        directories[:] = [name for name in directories if name not in SKIP_DIRS]
 
 
 def _audit_summary(report: dict) -> dict:
@@ -131,6 +140,7 @@ def run_improvement(project: Path, iterations: int = 1) -> dict:
                     })
                     break
 
+                _clear_bytecode_caches(worktree)
                 verification = run_audit(worktree)
                 if not verification["passed"]:
                     subprocess.run(
