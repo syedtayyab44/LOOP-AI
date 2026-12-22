@@ -186,7 +186,7 @@ class LoopDesktop:
         output = self.project_output.get().strip()
         if not prompt or not output or self.busy:
             return
-        self._write(self.project_output_log, f"\\n> BUILD: {prompt[:500]}\\nTarget: {output}\\n")
+        self._write(self.project_output_log, f"\n> BUILD: {prompt[:500]}\nTarget: {output}\n")
         self._start_worker("project build", lambda: self._project_worker(prompt, output))
 
     def _project_worker(self, prompt: str, output: str) -> None:
