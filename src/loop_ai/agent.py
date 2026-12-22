@@ -29,7 +29,9 @@ def _parse_plan(raw: str) -> dict[str, object]:
     return plan
 
 
-def run_browser_task(task: str, max_steps: int = 8, headless: bool = False) -> dict:
+def run_browser_task(
+    task: str, max_steps: int = 8, headless: bool = False, env: dict[str, str] | None = None
+) -> dict:
     if not task.strip() or len(task) > 4_000:
         raise AgentError("Task must contain 1-4000 characters.")
     if not 1 <= max_steps <= 8:
@@ -47,7 +49,7 @@ def run_browser_task(task: str, max_steps: int = 8, headless: bool = False) -> d
                 "action_budget_remaining": min(12, max_steps * 2) - actions_done,
                 "history": history[-12:],
             }, ensure_ascii=False)
-            plan = _parse_plan(request_agent_plan(prompt, SYSTEM))
+            plan = _parse_plan(request_agent_plan(prompt, SYSTEM, env=env))
             if plan.get("done") and not plan.get("actions"):
                 return {
                     "completed": True,
