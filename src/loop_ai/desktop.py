@@ -261,7 +261,7 @@ class LoopDesktop:
             env = self._credentials()
             result = run_browser_task(task, max_steps=8, env=env)
             self.events.put(("agent_ok", result))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             self.events.put(("error", str(exc)))
 
     def _start_worker(self, label: str, target) -> None:
