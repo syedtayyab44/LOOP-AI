@@ -42,6 +42,7 @@ def test_iteration_limit_is_bounded(tmp_path: Path) -> None:
     with pytest.raises(ImprovementError, match="between 1 and 3"):
         run_improvement(tmp_path, iterations=4)
 
+
 def test_improvement_is_verified_in_worktree_and_exported(tmp_path: Path, monkeypatch) -> None:
     import subprocess
 
@@ -49,10 +50,16 @@ def test_improvement_is_verified_in_worktree_and_exported(tmp_path: Path, monkey
     (project / "src").mkdir(parents=True)
     (project / "tests").mkdir()
     (project / "src" / "sample.py").write_text("VALUE = 1\n", encoding="utf-8")
-    (project / "tests" / "test_sample.py").write_text(
-        "from sample import VALUE\n\n\ndef test_value() -> None:\n    assert VALUE == 2\n",
-        encoding="utf-8",
+    sample_test = (
+        "from pathlib import Path\n"
+        "from sample import VALUE\n\n\n"
+        "def test_value() -> None:\n"
+        "    source = Path(__import__('sample').__file__).resolve()\n"
+        "    expected = Path(__file__).resolve().parents[1] / 'src' / 'sample.py'\n"
+        "    assert source == expected\n"
+        "    assert VALUE == 2\n"
     )
+    (project / "tests" / "test_sample.py").write_text(sample_test, encoding="utf-8")
     (project / ".gitignore").write_text(".loop/\n", encoding="utf-8")
     subprocess.run(["git", "init", "-q", str(project)], check=True)
     subprocess.run(["git", "config", "user.email", "loop-test@example.invalid"], cwd=project, check=True)
