@@ -28,7 +28,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: LOOP-AI-Windows-x64
-          path: dist/LOOP-AI.exe
+          path: dist/LOOP-AI*.exe
           if-no-files-found: error
 
   android:
@@ -70,4 +70,5 @@ jobs:
           generate_release_notes: true
           files: |
             release-assets/LOOP-AI.exe
+            release-assets/LOOP-AI-CLI.exe
             release-assets/app-debug.apk
