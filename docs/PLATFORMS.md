@@ -1,27 +1,27 @@
-# LOOP AI — Windows and Android platform plan
+# LOOP AI — Windows and Android platforms
 
 ## Product split
 
-LOOP uses one shared engine contract with two device experiences:
+LOOP has two device experiences with different responsibilities:
 
-- **Windows Engine (primary):** full repository scanning, Git operations, isolated worktrees, test execution, and optional GPU-backed local inference.
-- **Android Companion (initial):** device diagnostics, task controls, run history, notifications, and remote control of a paired Windows engine over an authenticated connection.
+- **Windows Engine (primary):** Python CLI, repository audit, bounded model-assisted improvement proposals, isolated Git worktrees, and local test execution. CI currently builds a standalone Windows CLI executable.
+- **Android Companion (initial):** a native Kotlin app that displays local device model, Android version/API, CPU architecture, total/available RAM, free/total storage, battery percentage, and an advisory resource profile.
 - **Android Local Mode (later):** bounded lightweight tasks and optional on-device model inference where the device and runtime support it.
 
-Android is not treated as a Windows-like unrestricted daemon. Android background execution, storage permissions, thermal limits, and vendor GPU support vary by device and OS version. Long-running repository repair and builds should initially execute on the Windows engine.
+The Android app is currently a diagnostics shell. It is not yet paired with the Windows engine and does not run repository repair, download models, or execute background jobs. Long-running repository repair and builds should initially execute on Windows.
 
 ## Hardware-aware execution
 
-The engine reports OS, CPU logical core count, total RAM, free disk space, and an NVIDIA GPU when nvidia-smi is available. Battery data is optional and requires psutil on supported systems. Unknown hardware is reported as unknown rather than guessed.
+The Python engine reports OS, CPU logical core count, total RAM, free disk space, and NVIDIA GPU details when `nvidia-smi` is available. Battery data is optional and requires the `hardware` extra (`psutil`). Android reads device diagnostics through native Android APIs.
 
-Execution profiles are policy hints, not measured performance claims:
+Execution profiles are advisory, not measured performance claims or active throttles:
 
-- mobile_or_low_resource: short tasks, small context windows, low concurrency, no assumption of a local large model.
-- balanced: limit parallel work and prefer compact models.
-- high_throughput: allow more parallel checks, subject to explicit resource limits.
-- conservative: use minimal workloads when RAM cannot be detected.
+- `mobile_or_low_resource`: short tasks, small context windows, low concurrency.
+- `balanced`: limit parallel work and prefer compact models.
+- `high_throughput`: allow more parallel checks, subject to explicit resource limits.
+- `conservative`: use minimal workloads when RAM cannot be detected.
 
-The first detector does not enumerate AMD/Intel GPUs, benchmark throughput, control GPU power, or guarantee accelerator availability. GPU inference requires a separately configured backend; detection alone does not activate it.
+The Python detector does not enumerate AMD/Intel GPUs, benchmark throughput, control GPU power, or guarantee accelerator availability. GPU inference requires a separately configured backend; detection alone does not activate it.
 
 ## Security and resource rules
 
@@ -32,10 +32,19 @@ The first detector does not enumerate AMD/Intel GPUs, benchmark throughput, cont
 - Android-to-Windows pairing must use authenticated, encrypted transport; never expose an unauthenticated control port.
 - Secrets remain in OS-managed secure storage or environment configuration, never in source control.
 
-## Build sequence
+## Build and release
 
-1. Shared hardware diagnostics and conservative profile selection.
-2. Windows installable package and local engine service with explicit start/stop.
-3. Android companion app for pairing, controls, and telemetry.
-4. Optional Android local inference after device compatibility testing.
-5. Cross-platform integration tests on real Windows and Android devices.
+- Windows: GitHub Actions builds and smoke-tests `LOOP-AI.exe` on Windows x64.
+- Android: GitHub Actions builds a debug-signed APK from the native Kotlin app.
+- A Git tag matching `v*` triggers both builds and publishes their artifacts together as a GitHub Release.
+- Debug APKs are suitable for testing, not Play Store distribution. A production Android release needs a protected signing key and release build configuration.
+- Windows builds are currently standalone CLI executables, not a signed GUI installer or Windows service.
+
+## Remaining platform work
+
+1. Authenticated, encrypted Android-to-Windows pairing.
+2. Task start/stop controls, run history and event telemetry.
+3. Explicit Windows service lifecycle and robust installer/uninstaller.
+4. Active resource budgets, cancellation and thermal/battery-aware scheduling.
+5. Optional local inference and AMD/Intel GPU discovery.
+6. Device compatibility and integration tests on real Windows and Android hardware.
