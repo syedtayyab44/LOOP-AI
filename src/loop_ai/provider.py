@@ -74,6 +74,6 @@ def request_patch(report: dict, repository_context: str) -> str:
         lines = result.splitlines()
         if len(lines) >= 3 and lines[-1].strip() == "```":
             result = "\n".join(lines[1:-1]).strip()
-    if not (result.startswith("diff --git ") or result.startswith("--- ")):
+    if not (result.startswith(("diff --git ", "--- "))):
         raise ProviderError("The model did not return a unified diff.")
     return result + "\n"
