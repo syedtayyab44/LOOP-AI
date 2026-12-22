@@ -87,7 +87,9 @@ def request_review(report: dict) -> str:
     return _chat_completion(prompt, "You are a cautious senior software reviewer.")
 
 
-def request_patch(report: dict, repository_context: str) -> str:
+def request_patch(
+    report: dict, repository_context: str, env: dict[str, str] | None = None
+) -> str:
     prompt = (
         "Propose one small, concrete software improvement as a unified git diff. "
         "Return ONLY the diff, beginning with 'diff --git' or '--- a/'. "
@@ -99,11 +101,11 @@ def request_patch(report: dict, repository_context: str) -> str:
         "AUDIT REPORT:\n" + json.dumps(report, indent=2) +
         "\n\nBOUNDED REPOSITORY CONTEXT:\n" + repository_context
     )
-    result = _chat_completion(
-        prompt,
-        "You are a careful senior software engineer. Output only a valid unified diff.",
-        timeout=90,
-    )
+    system_prompt = "You are a careful senior software engineer. Output only a valid unified diff."
+    if env is None:
+        result = _chat_completion(prompt, system_prompt, timeout=90)
+    else:
+        result = _chat_completion(prompt, system_prompt, timeout=90, env=env)
     if result == "NO_SAFE_CHANGE":
         raise ProviderError("The model found no justified safe change.")
     if result.startswith("```"):
