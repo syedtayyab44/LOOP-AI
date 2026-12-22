@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from loop_ai import __version__
+from loop_ai.agent import AgentError, run_browser_task
 from loop_ai.audit import run_audit
 from loop_ai.hardware import hardware_snapshot, recommended_profile
 from loop_ai.improve import ImprovementError, run_improvement
@@ -26,6 +27,9 @@ def main() -> None:
     )
     improve_parser.add_argument("--iterations", type=int, default=1)
     commands.add_parser("review")
+    agent_parser = commands.add_parser("agent", help="Run a bounded user-directed browser task")
+    agent_parser.add_argument("--task", required=True, help="Natural-language task for the browser agent")
+    agent_parser.add_argument("--steps", type=int, default=4)
     args = parser.parse_args()
     project = Path.cwd()
 
@@ -69,6 +73,15 @@ def main() -> None:
             raise SystemExit(2) from exc
         print(json.dumps(report, indent=2))
         return
+
+    if args.command == "agent":
+        try:
+            result = run_browser_task(args.task, max_steps=args.steps)
+        except (AgentError, ProviderError, RuntimeError, ValueError) as exc:
+            print(f"Agent stopped safely: {exc}", file=sys.stderr)
+            raise SystemExit(2) from exc
+        print(json.dumps(result, indent=2))
+        raise SystemExit(0 if result["completed"] else 1)
 
     if args.command == "review":
         reports = sorted((project / ".loop" / "reports").glob("audit-*.json"))
