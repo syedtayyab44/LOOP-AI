@@ -31,6 +31,15 @@
 - [x] Revert failed candidates and export only verified patches
 - [x] Keep original source tree unchanged; never auto-merge or auto-push
 
+## Release 0.25: Browser task agent (in progress)
+- [ ] Visible Playwright browser control with bounded action and planning budgets
+- [ ] Safe navigation, page reading, ordinary form fill, and guarded clicks
+- [ ] Block credentials, payment fields, downloads, form submission, and destructive actions
+- [ ] OpenAI-compatible model support for ChatGPT API and DeepSeek
+- [ ] Native Anthropic Messages API support for Claude
+- [ ] Browser task integration tests and CI verification
+- [ ] Windows desktop application control and Android-to-Windows pairing (not implemented)
+
 ## Release 0.3: Measured improvement
 - [ ] Benchmark baselines and regression comparisons
 - [ ] Reproducible experiment records
