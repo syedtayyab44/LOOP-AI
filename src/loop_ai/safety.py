@@ -1,5 +1,5 @@
-from dataclasses import dataclass
-from pathlib import PurePosixPath
+import dataclasses
+import pathlib
 
 MAX_PATCH_BYTES = 64_000
 MAX_PATCH_FILES = 20
@@ -10,7 +10,7 @@ PROTECTED_PATHS = (
 )
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class PatchDecision:
     accepted: bool
     reason: str
@@ -24,7 +24,7 @@ def _validate_path(raw: str) -> tuple[str | None, str | None]:
         return None, f"Unsafe path syntax: {raw}"
     if raw.startswith(("a/", "b/")):
         raw = raw[2:]
-    path = PurePosixPath(raw)
+    path = pathlib.PurePosixPath(raw)
     if path.is_absolute() or ".." in path.parts or not path.parts or raw in {"", "."}:
         return None, f"Unsafe path: {raw}"
     normalized = path.as_posix()
