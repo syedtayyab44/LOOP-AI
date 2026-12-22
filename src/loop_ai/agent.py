@@ -1,6 +1,7 @@
 # ruff: noqa: I001
 
 import json
+import threading
 
 
 SYSTEM = """You are LOOP, a cautious browser task agent operating a visible browser.
@@ -30,7 +31,8 @@ def _parse_plan(raw: str) -> dict[str, object]:
 
 
 def run_browser_task(
-    task: str, max_steps: int = 8, headless: bool = False, env: dict[str, str] | None = None
+    task: str, max_steps: int = 8, headless: bool = False, env: dict[str, str] | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> dict:
     if not task.strip() or len(task) > 4_000:
         raise AgentError("Task must contain 1-4000 characters.")
@@ -44,6 +46,8 @@ def run_browser_task(
     actions_done = 0
     with BrowserSession(max_actions=min(12, max_steps * 2), headless=headless) as browser:
         for _ in range(max_steps):
+            if cancel_event and cancel_event.is_set():
+                raise AgentError("Browser task cancelled by the user.")
             prompt = json.dumps({
                 "task": task,
                 "action_budget_remaining": min(12, max_steps * 2) - actions_done,
@@ -57,6 +61,8 @@ def run_browser_task(
                     "actions": history,
                 }
             for item in plan.get("actions", []):
+                if cancel_event and cancel_event.is_set():
+                    raise AgentError("Browser task cancelled by the user.")
                 if not isinstance(item, dict) or not isinstance(item.get("args", {}), dict):
                     raise AgentError("Each action must contain a tool and args object.")
                 tool = item.get("tool")
