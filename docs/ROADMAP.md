@@ -9,6 +9,15 @@
 - [x] Static validation for proposed unified diffs
 - [x] Protected paths and hard limits
 
+## Release 0.15: Cross-platform hardware foundation
+- [x] Detect OS, CPU cores, RAM, and free disk space
+- [x] Optional battery reporting through psutil
+- [x] Optional NVIDIA GPU discovery through nvidia-smi
+- [x] Conservative hardware profile hints and CLI output
+- [x] Define Windows engine and Android companion architecture
+- [ ] Add AMD/Intel GPU discovery and real workload benchmarks
+- [ ] Enforce adaptive CPU/RAM/battery budgets in task execution
+
 ## Release 0.2: Controlled repair proposals
 - [ ] Build a repository map without reading secret files
 - [ ] Collect failing test output and relevant source context
