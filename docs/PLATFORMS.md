@@ -8,7 +8,7 @@ LOOP has two device experiences with different responsibilities:
 - **Android Companion (initial):** a native Kotlin app that displays local device model, Android version/API, CPU architecture, total/available RAM, free/total storage, battery percentage, and an advisory resource profile.
 - **Android Local Mode (later):** bounded lightweight tasks and optional on-device model inference where the device and runtime support it.
 
-The Android app currently has a native chat-interface preview. It is not yet paired with the Windows engine; provider networking, task execution and cross-device control are not implemented on Android. Long-running repository repair and builds should initially execute on Windows.
+The Android app now has native provider-backed chat for OpenAI, DeepSeek and Claude. API keys are encrypted using Android Keystore and requests go directly to provider HTTPS APIs. It is not yet paired with the Windows engine; browser task execution, Windows desktop control and cross-device task orchestration are not implemented on Android. Long-running repository repair and builds should initially execute on Windows.
 
 ## Hardware-aware execution
 
