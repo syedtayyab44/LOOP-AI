@@ -38,7 +38,7 @@
 - [x] OpenAI-compatible model support for OpenAI API and DeepSeek
 - [x] Native Anthropic Messages API support for Claude
 - [x] Planner and browser safety unit tests; CI passes
-- [x] Live Playwright end-to-end browser smoke test in Linux CI (Windows-specific browser E2E still pending)
+- [ ] Live Playwright end-to-end browser smoke test (CI run pending)
 - [x] Windows desktop chat workspace with OpenAI, DeepSeek and Claude API configuration (Windows GUI + CLI builds and smoke tests passed)
 - [x] Android provider-backed chat for OpenAI, DeepSeek and Claude with Android Keystore key encryption (Android debug APK build passed)
 - [ ] Full Windows desktop agent with screenshot/vision, safe action approvals and recovery
