@@ -39,7 +39,7 @@
 - [x] Native Anthropic Messages API support for Claude
 - [x] Planner and browser safety unit tests; CI passes
 - [ ] Live Playwright end-to-end browser smoke test on Windows
-- [x] Windows desktop chat workspace with OpenAI, DeepSeek and Claude API configuration (initial MVP; verified by CI)
+- [ ] Windows desktop chat workspace with OpenAI, DeepSeek and Claude API configuration (implementation in PR; Windows build and tests pending)
 - [ ] Broader Windows desktop UI automation and Android-to-Windows pairing
 
 ## Release 0.3: Measured improvement
