@@ -4,7 +4,7 @@ import json
 import os
 import subprocess
 import tempfile
-from datetime import datetime, timezone
+import datetime
 from pathlib import Path
 
 from loop_ai.audit import run_audit
@@ -85,7 +85,7 @@ def run_improvement(project: Path, iterations: int = 1) -> dict:
             "Working tree is not clean. Commit or stash source changes before running LOOP improve."
         )
     base_sha = _git(project, "rev-parse", "HEAD").stdout.strip()
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.datetime.now(datetime.UTC).strftime("%Y%m%dT%H%M%SZ")
     proposal_dir = project / ".loop" / "proposals"
     proposal_dir.mkdir(parents=True, exist_ok=True)
     iteration_results: list[dict] = []
