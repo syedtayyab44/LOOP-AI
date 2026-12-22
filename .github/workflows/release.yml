@@ -28,6 +28,7 @@ jobs:
         run: |
           .\dist\LOOP-AI.exe --self-test
           .\dist\LOOP-AI-CLI.exe doctor
+      - uses: actions/upload-artifact@v4
         with:
           name: LOOP-AI-Windows-x64
           path: dist/LOOP-AI*.exe
