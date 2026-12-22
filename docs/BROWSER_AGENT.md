@@ -47,7 +47,7 @@ Do not put keys in source files, screenshots, task prompts, or Git commits. Envi
 loop agent --task "Open https://example.com and summarize the page" --steps 4
 ```
 
-The browser opens visibly. Each task is limited to at most 8 planning rounds and 12 browser actions. The browser closes when the task ends.
+The browser opens visibly. Page text is sent to the configured model provider for planning, so do not run tasks on pages containing highly sensitive personal or business information unless that provider is approved for it. Each task is limited to at most 8 planning rounds and 12 browser actions. The browser closes when the task ends.
 
 ## Current tool set
 
