@@ -39,7 +39,7 @@ Configure a model using the provider settings above, then run:
 loop build --prompt "Create a FastAPI task API with SQLite and pytest tests" --output ./my-task-api
 ```
 
-LOOP asks the configured model for a structured project manifest, validates every path and file size, and writes files only into a new or empty output directory. It never overwrites existing files, executes generated code, installs packages, or creates/pushes a GitHub repository automatically. Review the output, run its documented checks, and publish it as a separate repository only after review.
+LOOP asks the configured model for a structured project manifest, validates every path and file size, and performs non-executing syntax checks for Python, JSON manifests, and TOML project metadata before writing files into a new or empty output directory. It never overwrites existing files, executes generated code, installs packages, or creates/pushes a GitHub repository automatically. The Windows desktop workspace also includes a Project Builder page for this workflow. Review the output, install dependencies only after inspecting manifests, run project tests in a disposable environment, and publish it as a separate repository only after review.
 
 ## Browser task agent
 
