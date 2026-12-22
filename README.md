@@ -70,4 +70,4 @@ The desktop workspace includes:
 
 The browser agent is not unrestricted Windows desktop control. It cannot handle passwords, payment data, OTPs, submit forms, make purchases, transfer funds, delete data, or publish content. Local/private network destinations are blocked. Browser automation requires an installed Edge/Chrome browser or a Playwright Chromium installation.
 
-The Android application is currently a native chat-interface preview; provider setup, chat networking, Android-to-Windows pairing, and full cross-device task control are not yet implemented. Desktop tasks run only after the user starts them. Self-improvement remains a proposal-and-verification workflow; it does not self-merge or self-deploy.
+The Android application supports native chat with OpenAI, DeepSeek and Claude. API keys are encrypted with Android Keystore. Android-to-Windows pairing, browser task execution and full cross-device task control are not yet implemented. Desktop tasks run only after the user starts them. Self-improvement remains a proposal-and-verification workflow; it does not self-merge or self-deploy.
