@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   windows:
-    name: Build Windows executable
+    name: Build Windows desktop app and CLI
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,10 +24,9 @@ jobs:
       - run: python -m pip install ".[desktop]" pyinstaller
       - run: pyinstaller --clean --onefile --windowed --name LOOP-AI --paths src --collect-all keyring --collect-all playwright packaging/windows_gui_entry.py
       - run: pyinstaller --clean --onefile --name LOOP-AI-CLI --paths src --collect-all keyring --collect-all playwright packaging/windows_entry.py
-      - name: Smoke-test Windows executables
-        run: |
-          .\dist\LOOP-AI-CLI.exe doctor
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Smoke-test CLI executable
+        run: .\dist\LOOP-AI-CLI.exe doctor
+      - uses: actions/upload-artifact@v4
         with:
           name: LOOP-AI-Windows-x64
           path: dist/LOOP-AI*.exe
