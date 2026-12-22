@@ -45,7 +45,7 @@ class TaskQueue:
         if not isinstance(kind, str) or not kind.strip() or len(kind) > 80:
             raise ValueError("kind must contain 1-80 characters")
         if not isinstance(payload, dict):
-            raise ValueError("payload must be an object")
+            raise TypeError("payload must be an object")
         encoded = json.dumps(payload)
         task_id, now = str(uuid.uuid4()), time.time()
         with self._connect() as db:
