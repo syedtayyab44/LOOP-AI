@@ -22,10 +22,12 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install ".[desktop]" pyinstaller
-      - run: pyinstaller --clean --onefile --name LOOP-AI --paths src --collect-all keyring --collect-all playwright packaging/windows_entry.py
-      - name: Smoke-test Windows executable
-        run: .\dist\LOOP-AI.exe doctor
-      - uses: actions/upload-artifact@v4
+      - run: pyinstaller --clean --onefile --windowed --name LOOP-AI --paths src --collect-all keyring --collect-all playwright packaging/windows_gui_entry.py
+      - run: pyinstaller --clean --onefile --name LOOP-AI-CLI --paths src --collect-all keyring --collect-all playwright packaging/windows_entry.py
+      - name: Smoke-test Windows executables
+        run: |
+          .\dist\LOOP-AI-CLI.exe doctor
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         with:
           name: LOOP-AI-Windows-x64
           path: dist/LOOP-AI*.exe
@@ -70,6 +72,5 @@ jobs:
           generate_release_notes: true
           files: |
             release-assets/LOOP-AI.exe
-            release-assets/LOOP-AI-CLI.exe
             release-assets/LOOP-AI-CLI.exe
             release-assets/app-debug.apk
