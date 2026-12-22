@@ -335,9 +335,10 @@ class MainActivity : Activity() {
             } catch (error: ProviderHttpException) {
                 lastError = error
                 val detail = error.message.orEmpty().lowercase()
-                val canFailOver = error.statusCode == 401 || error.statusCode == 402 ||
-                    detail.contains("insufficient balance") || detail.contains("balance is insufficient") ||
-                    detail.contains("billing")
+                val insufficientCredits = detail.contains("insufficient balance") ||
+                    detail.contains("balance is insufficient") || detail.contains("insufficient_quota") ||
+                    detail.contains("exceeded your current quota") || detail.contains("billing")
+                val canFailOver = error.statusCode == 401 || error.statusCode == 402 || insufficientCredits
                 if (!canFailOver || offset == keys.lastIndex) throw error
             }
         }
@@ -481,6 +482,18 @@ class MainActivity : Activity() {
             setTextColor(this@MainActivity.text)
             setHintTextColor(muted)
             setSingleLine(true)
+        }
+        providerSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+            override fun onItemSelected(
+                parent: android.widget.AdapterView<*>?,
+                view: View?,
+                position: Int,
+                id: Long
+            ) {
+                val provider = providers[position]
+                modelInput.setText(prefs.getString("model_$provider", defaultModel(provider)))
+            }
         }
         form.addView(label("Model ID", 12f, muted, true))
         form.addView(modelInput)
