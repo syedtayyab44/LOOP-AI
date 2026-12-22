@@ -9,6 +9,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 from loop_ai.agent import run_browser_task
+from loop_ai.project import ProjectBuildError, build_project
 from loop_ai.provider import ProviderError, request_chat
 from loop_ai.runtime import TaskQueue
 
@@ -96,6 +97,7 @@ class LoopDesktop:
         ttk.Label(side, text="YOUR PERSONAL AI WORKSPACE", style="Side.TLabel", foreground=MUTED, font=("Segoe UI", 8)).pack(anchor="w", padx=21, pady=(0, 28))
         ttk.Button(side, text="＋   New chat", command=self._new_chat).pack(fill="x", padx=14, pady=4)
         ttk.Button(side, text="◎   AI Chat", command=lambda: self._show_page("chat")).pack(fill="x", padx=14, pady=4)
+        ttk.Button(side, text="▣   Project Builder", command=lambda: self._show_page("builder")).pack(fill="x", padx=14, pady=4)
         ttk.Button(side, text="⌘   Browser Agent", command=lambda: self._show_page("agent")).pack(fill="x", padx=14, pady=4)
         ttk.Button(side, text="◷   Activity", command=lambda: self._show_page("activity")).pack(fill="x", padx=14, pady=4)
         ttk.Button(side, text="⚙   Settings / API key", command=self._settings).pack(side="bottom", fill="x", padx=14, pady=18)
@@ -119,9 +121,11 @@ class LoopDesktop:
         self.chat_page = ttk.Frame(self.pages)
         self.agent_page = ttk.Frame(self.pages)
         self.activity_page = ttk.Frame(self.pages)
+        self.builder_page = ttk.Frame(self.pages)
         self._build_chat()
         self._build_agent()
         self._build_activity()
+        self._build_project_builder()
         self._show_page("chat")
 
     def _build_chat(self) -> None:
@@ -162,12 +166,42 @@ class LoopDesktop:
         self.activity_output.pack(fill="both", expand=True)
         self._write(self.activity_output, "LOOP starts work only when you submit a task.\nRuns are bounded and visible.\nAutomatic code changes are proposals; they are never silently merged or deployed.\n")
 
+    def _build_project_builder(self) -> None:
+        ttk.Label(self.builder_page, text="Build a complete project", style="Title.TLabel").pack(anchor="w", pady=(12, 8))
+        ttk.Label(self.builder_page, text="Describe the app, website, API or tool. LOOP generates a structured project and runs non-executing syntax checks before writing files.", style="Muted.TLabel", wraplength=760).pack(anchor="w", pady=(0, 12))
+        self.project_prompt = tk.Text(self.builder_page, height=8, bg=PANEL, fg=TEXT, insertbackground=TEXT, wrap="word", relief="flat", padx=14, pady=12, font=("Segoe UI", 11))
+        self.project_prompt.pack(fill="x", pady=(0, 12))
+        ttk.Label(self.builder_page, text="Output folder (must be new or empty)", style="Muted.TLabel").pack(anchor="w")
+        self.project_output = tk.StringVar(value=str(Path.home() / "LOOP-Projects" / "new-project"))
+        ttk.Entry(self.builder_page, textvariable=self.project_output).pack(fill="x", pady=(4, 12))
+        controls = ttk.Frame(self.builder_page)
+        controls.pack(fill="x")
+        ttk.Button(controls, text="Generate project", style="Accent.TButton", command=self._run_project_build).pack(side="left")
+        ttk.Label(controls, text="No generated code is executed and no packages are installed.", style="Muted.TLabel").pack(side="left", padx=12)
+        self.project_output_log = tk.Text(self.builder_page, bg=SIDEBAR, fg=TEXT, wrap="word", relief="flat", padx=14, pady=12, font=("Consolas", 10), state="disabled")
+        self.project_output_log.pack(fill="both", expand=True, pady=(14, 0))
+
+    def _run_project_build(self) -> None:
+        prompt = self.project_prompt.get("1.0", "end").strip()
+        output = self.project_output.get().strip()
+        if not prompt or not output or self.busy:
+            return
+        self._write(self.project_output_log, f"\\n> BUILD: {prompt[:500]}\\nTarget: {output}\\n")
+        self._start_worker("project build", lambda: self._project_worker(prompt, output))
+
+    def _project_worker(self, prompt: str, output: str) -> None:
+        try:
+            result = build_project(prompt, Path(output), env=self._credentials())
+            self.events.put(("project_ok", result))
+        except (ProjectBuildError, ProviderError, OSError, ValueError) as exc:
+            self.events.put(("error", str(exc)))
+
     def _show_page(self, name: str) -> None:
-        for page in (self.chat_page, self.agent_page, self.activity_page):
+        for page in (self.chat_page, self.agent_page, self.activity_page, self.builder_page):
             page.pack_forget()
-        page = {"chat": self.chat_page, "agent": self.agent_page, "activity": self.activity_page}[name]
+        page = {"chat": self.chat_page, "agent": self.agent_page, "activity": self.activity_page, "builder": self.builder_page}[name]
         page.pack(fill="both", expand=True)
-        self.page_title.configure(text={"chat": "AI Chat", "agent": "Browser Agent", "activity": "Activity"}[name])
+        self.page_title.configure(text={"chat": "AI Chat", "agent": "Browser Agent", "activity": "Activity", "builder": "Project Builder"}[name])
 
     def _provider_changed(self, _event=None) -> None:
         provider = self.model_var.get()
