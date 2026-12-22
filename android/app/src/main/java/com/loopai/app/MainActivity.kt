@@ -59,7 +59,7 @@ class MainActivity : Activity() {
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         selectedModel = prefs.getString("provider", "DeepSeek") ?: "DeepSeek"
         buildWorkspace()
-        statusLabel.text = if (readApiKey(selectedModel).isNullOrBlank()) {
+        statusLabel.text = if (readApiKeys(selectedModel).isEmpty()) {
             "  Ready · Add your provider API key"
         } else {
             "  $selectedModel · API key ready"
@@ -229,7 +229,7 @@ class MainActivity : Activity() {
     private fun sendMessage() {
         val value = composer.text.toString().trim()
         if (value.isEmpty() || requestInProgress) return
-        if (readApiKey(selectedModel).isNullOrBlank()) {
+        if (readApiKeys(selectedModel).isEmpty()) {
             Toast.makeText(this, "Add an API key in Settings first.", Toast.LENGTH_LONG).show()
             showSettingsInfo()
             return
@@ -318,8 +318,38 @@ class MainActivity : Activity() {
         }
     }
 
+    private class ProviderHttpException(val statusCode: Int, detail: String) :
+        IllegalStateException("$detail (HTTP $statusCode)")
+
     private fun requestProviderReply(provider: String, history: List<JSONObject>): String {
-        val apiKey = readApiKey(provider) ?: throw IllegalStateException("API key is not saved.")
+        val keys = readApiKeys(provider)
+        if (keys.isEmpty()) throw IllegalStateException("No API keys are saved for $provider.")
+        val start = prefs.getInt("key_cursor_$provider", 0).coerceIn(0, keys.lastIndex)
+        var lastError: Exception? = null
+        for (offset in keys.indices) {
+            val index = (start + offset) % keys.size
+            try {
+                val answer = requestProviderReplyWithKey(provider, keys[index], history)
+                prefs.edit().putInt("key_cursor_$provider", index).apply()
+                return answer
+            } catch (error: ProviderHttpException) {
+                lastError = error
+                val detail = error.message.orEmpty().lowercase()
+                val insufficientCredits = detail.contains("insufficient balance") ||
+                    detail.contains("balance is insufficient") || detail.contains("insufficient_quota") ||
+                    detail.contains("exceeded your current quota") || detail.contains("billing")
+                val canFailOver = error.statusCode == 401 || error.statusCode == 402 || insufficientCredits
+                if (!canFailOver || offset == keys.lastIndex) throw error
+            }
+        }
+        throw lastError ?: IllegalStateException("No usable API key is configured for $provider.")
+    }
+
+    private fun requestProviderReplyWithKey(
+        provider: String,
+        apiKey: String,
+        history: List<JSONObject>
+    ): String {
         val configuredModel = prefs.getString("model_$provider", null)?.trim().orEmpty()
         val invalidModelLabels = setOf("openai", "chatgpt", "chatgpt / openai", "deepseek", "claude")
         val model = if (configuredModel.isBlank() || configuredModel.lowercase() in invalidModelLabels) {
@@ -372,7 +402,7 @@ class MainActivity : Activity() {
                 } catch (_: Exception) {
                     null
                 }
-                throw IllegalStateException(message ?: "HTTP $status from provider")
+                throw ProviderHttpException(status, message ?: "HTTP $status from provider")
             }
             val json = JSONObject(responseText)
             val answer = if (provider == "Claude") {
@@ -402,7 +432,7 @@ class MainActivity : Activity() {
                 }
                 prefs.edit().putString("provider", selectedModel).apply()
                 modelButton.text = "$selectedModel  ▾"
-                statusLabel.text = if (readApiKey(selectedModel).isNullOrBlank()) {
+                statusLabel.text = if (readApiKeys(selectedModel).isEmpty()) {
                     "  Add your $selectedModel API key in Settings"
                 } else {
                     "  $selectedModel · Ready"
@@ -453,14 +483,30 @@ class MainActivity : Activity() {
             setHintTextColor(muted)
             setSingleLine(true)
         }
+        providerSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+            override fun onItemSelected(
+                parent: android.widget.AdapterView<*>?,
+                view: View?,
+                position: Int,
+                id: Long
+            ) {
+                val provider = providers[position]
+                modelInput.setText(prefs.getString("model_$provider", defaultModel(provider)))
+            }
+        }
         form.addView(label("Model ID", 12f, muted, true))
         form.addView(modelInput)
         val keyInput = EditText(this).apply {
-            hint = "Paste API key"
+            hint = "Paste API keys (one per line; replaces this provider's key pool)"
             setTextColor(this@MainActivity.text)
             setHintTextColor(muted)
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD or
+                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            setSingleLine(false)
+            minLines = 2
+            maxLines = 5
         }
         form.addView(label("API key", 12f, muted, true))
         form.addView(keyInput)
@@ -471,11 +517,17 @@ class MainActivity : Activity() {
             .setPositiveButton("Save securely") { _, _ ->
                 val provider = providerSpinner.selectedItem.toString()
                 val model = modelInput.text.toString().trim().ifBlank { defaultModel(provider) }
-                val apiKey = keyInput.text.toString().trim()
+                val pastedKeys = keyInput.text.toString()
+                    .lineSequence()
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+                    .toList()
                 try {
-                    if (apiKey.isNotBlank()) saveApiKey(provider, apiKey)
-                    if (readApiKey(provider).isNullOrBlank()) {
-                        Toast.makeText(this, "API key is required for $provider.", Toast.LENGTH_LONG).show()
+                    if (pastedKeys.isNotEmpty()) saveApiKeys(provider, pastedKeys)
+                    val savedKeys = readApiKeys(provider)
+                    if (savedKeys.isEmpty()) {
+                        Toast.makeText(this, "At least one API key is required for $provider.", Toast.LENGTH_LONG).show()
                         return@setPositiveButton
                     }
                     selectedModel = provider
@@ -485,7 +537,11 @@ class MainActivity : Activity() {
                         .apply()
                     modelButton.text = "$selectedModel  ▾"
                     statusLabel.text = "  $selectedModel · API key stored securely"
-                    Toast.makeText(this, "$provider configured.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        this,
+                        "$provider configured with ${savedKeys.size} API key(s).",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 } catch (error: Exception) {
                     Toast.makeText(this, "Secure storage error: " + error.message, Toast.LENGTH_LONG).show()
                 }
@@ -519,14 +575,40 @@ class MainActivity : Activity() {
         return generator.generateKey()
     }
 
-    private fun saveApiKey(provider: String, apiKey: String) {
+    private fun saveApiKeys(provider: String, apiKeys: List<String>) {
+        val payload = JSONArray()
+        apiKeys.forEach { payload.put(it) }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateEncryptionKey())
-        val encrypted = cipher.doFinal(apiKey.toByteArray(Charsets.UTF_8))
+        val encrypted = cipher.doFinal(payload.toString().toByteArray(Charsets.UTF_8))
         prefs.edit()
-            .putString("key_iv_$provider", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
-            .putString("key_data_$provider", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+            .putString("key_pool_iv_$provider", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+            .putString("key_pool_data_$provider", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+            .putInt("key_cursor_$provider", 0)
             .apply()
+    }
+
+    private fun readApiKeys(provider: String): List<String> {
+        val ivValue = prefs.getString("key_pool_iv_$provider", null)
+        val dataValue = prefs.getString("key_pool_data_$provider", null)
+        if (ivValue != null && dataValue != null) {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(
+                Cipher.DECRYPT_MODE,
+                getOrCreateEncryptionKey(),
+                GCMParameterSpec(128, Base64.decode(ivValue, Base64.NO_WRAP))
+            )
+            val json = JSONArray(String(
+                cipher.doFinal(Base64.decode(dataValue, Base64.NO_WRAP)),
+                Charsets.UTF_8
+            ))
+            return (0 until json.length())
+                .map { json.optString(it).trim() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+        }
+        // Backward compatibility: migrate a previously saved single key on next settings save.
+        return readApiKey(provider)?.let { listOf(it) } ?: emptyList()
     }
 
     private fun readApiKey(provider: String): String? {
