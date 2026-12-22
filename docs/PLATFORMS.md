@@ -8,7 +8,7 @@ LOOP has two device experiences with different responsibilities:
 - **Android Companion (initial):** a native Kotlin chat app with OpenAI, DeepSeek and Claude provider connections; API keys are encrypted with Android Keystore.
 - **Android Local Mode (later):** bounded lightweight tasks and optional on-device model inference where the device and runtime support it.
 
-The Android app now has native provider-backed chat for OpenAI, DeepSeek and Claude. API keys are encrypted using Android Keystore and requests go directly to provider HTTPS APIs. It is not yet paired with the Windows engine; browser task execution, Windows desktop control and cross-device task orchestration are not implemented on Android. Long-running repository repair and builds should initially execute on Windows.
+The Android app now has native provider-backed chat for OpenAI, DeepSeek and Claude. API keys are encrypted using Android Keystore and requests go directly to provider HTTPS APIs. It is not yet paired with the Windows engine; Android task execution and cross-device task orchestration are not implemented. Windows now has a SQLite task journal, cooperative browser-task cancellation and an optional local Ollama provider. A guarded Windows UI automation adapter exists as a library API, but a full screenshot/vision-driven desktop agent and approval UI are not complete. Long-running repository repair and builds should initially execute on Windows.
 
 ## Hardware-aware execution
 
@@ -42,9 +42,10 @@ The Python detector does not enumerate AMD/Intel GPUs, benchmark throughput, con
 
 ## Remaining platform work
 
-1. Authenticated, encrypted Android-to-Windows pairing.
-2. Task start/stop controls, run history and event telemetry.
-3. Explicit Windows service lifecycle and robust installer/uninstaller.
-4. Active resource budgets, cancellation and thermal/battery-aware scheduling.
-5. Optional local inference and AMD/Intel GPU discovery.
-6. Device compatibility and integration tests on real Windows and Android hardware.
+1. Authenticated, encrypted Android-to-Windows pairing and Android task dispatch.
+2. Full Windows desktop agent with screenshot understanding, per-action user approval and safe recovery.
+3. Automatic queued-task dispatch/resumption after process restart and richer run telemetry.
+4. Explicit Windows service lifecycle and robust installer/uninstaller.
+5. Active resource budgets, cancellation and thermal/battery-aware scheduling.
+6. AMD/Intel GPU discovery and benchmark history.
+7. Device compatibility and integration tests on real Windows and Android hardware.

@@ -20,9 +20,24 @@ def _chat_completion(
     base_url = settings.get("LOOP_MODEL_BASE_URL", "").rstrip("/")
     model = settings.get("LOOP_MODEL_NAME", "")
     api_key = settings.get("LOOP_MODEL_API_KEY", "")
-    if provider == "anthropic" and not base_url:
+    if provider == "ollama":
+        base_url = base_url or "http://127.0.0.1:11434"
+        model = model or "qwen2.5:7b"
+        if not base_url.startswith(("http://127.0.0.1:", "http://localhost:")):
+            raise ProviderError("Ollama must use a local loopback endpoint.")
+        body = json.dumps({
+            "model": model,
+            "messages": [{"role": "system", "content": system_prompt},
+                         {"role": "user", "content": prompt}],
+            "stream": False,
+        }).encode()
+        request = urllib.request.Request(
+            f"{base_url.rstrip('/')}/api/chat", data=body,
+            headers={"Content-Type": "application/json"}, method="POST",
+        )
+    elif provider == "anthropic" and not base_url:
         base_url = "https://api.anthropic.com"
-    if not (base_url and model and api_key):
+    if provider != "ollama" and not (base_url and model and api_key):
         raise ProviderError(
             "Set LOOP_MODEL_NAME and LOOP_MODEL_API_KEY; set LOOP_MODEL_BASE_URL "
             "for OpenAI-compatible providers. Use LOOP_PROVIDER=anthropic for Claude."
@@ -46,7 +61,7 @@ def _chat_completion(
             },
             method="POST",
         )
-    else:
+    elif provider != "ollama":
         body = json.dumps({
             "model": model,
             "messages": [
@@ -64,7 +79,9 @@ def _chat_completion(
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             payload = json.loads(response.read().decode())
-        if provider == "anthropic":
+        if provider == "ollama":
+            content = payload.get("message", {}).get("content", "")
+        elif provider == "anthropic":
             content = "".join(
                 block.get("text", "") for block in payload.get("content", [])
                 if block.get("type") == "text"

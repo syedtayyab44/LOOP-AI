@@ -31,7 +31,11 @@ Run `loop review` to save a written review, or `loop improve --iterations 1` to 
 
 See [the self-improvement guide](docs/SELF_IMPROVEMENT.md).
 
-## Browser task agent\n\nInstall `python -m pip install -e ".[agent]"` and `python -m playwright install chromium`, configure ChatGPT/OpenAI-compatible, DeepSeek, or Claude credentials using environment variables, then run `loop agent --task "Open https://example.com and summarize it"`. See [browser agent setup and safety limits](docs/BROWSER_AGENT.md). This is bounded browser automation, not full desktop control.\n\n## Windows and Android
+## Browser task agent
+
+Install `python -m pip install -e ".[agent]"` and `python -m playwright install chromium`, configure OpenAI-compatible, DeepSeek, or Claude credentials using environment variables, then run `loop agent --task "Open https://example.com and summarize it"`. See [browser agent setup and safety limits](docs/BROWSER_AGENT.md). This is bounded browser automation, not full desktop control.
+
+## Windows and Android
 
 See [installation instructions](docs/INSTALL.md) for both platforms. The Windows CLI engine is packaged as a standalone executable in CI. The Android companion currently provides local device diagnostics (RAM, storage, battery, OS and architecture); secure pairing and remote engine controls are not implemented yet. See [platform architecture](docs/PLATFORMS.md).
 
@@ -46,9 +50,9 @@ See [installation instructions](docs/INSTALL.md) for both platforms. The Windows
 
 ## Current scope
 
-Implemented: Windows GUI-first AI workspace and separate CLI, OpenAI/DeepSeek/Claude chat, OS credential-manager API-key storage, visible bounded browser agent, localhost/private-network browser blocking, CLI diagnostics, hardware snapshot/profile hints, pytest/Ruff audit, JSON reports, bounded diff proposals, static patch validation, disposable-worktree verification, Android provider chat with Android Keystore API-key encryption, and Windows/Android build workflows.
+Implemented: Windows GUI-first AI workspace and separate CLI, OpenAI/DeepSeek/Claude chat, optional local Ollama inference, OS credential-manager API-key storage, visible bounded browser agent, SQLite task journal with cooperative browser-task cancellation, localhost/private-network browser blocking, CLI diagnostics, hardware snapshot/profile hints, pytest/Ruff audit, JSON reports, bounded diff proposals, static patch validation, disposable-worktree verification, Android provider chat with Android Keystore API-key encryption, and Windows/Android build workflows. A gated Windows desktop UI-action adapter is present as an opt-in API, but it is not yet exposed as a full AI-controlled desktop workflow.
 
-Not yet implemented: unrestricted or general-purpose Windows desktop control, authenticated Android-to-Windows pairing, Android task execution, persistent/resumable task queue, cancellation and crash recovery, real adaptive CPU/RAM/GPU throttling, AMD/Intel GPU discovery, local model inference, benchmark history, signed production installers, live browser end-to-end tests, and automatic pull-request creation.
+Not yet implemented: authenticated Android-to-Windows pairing and Android task execution, a complete Windows desktop-control agent with screen understanding and user approval UX, automatic resumption/dispatch of queued work after restart, active CPU/RAM/GPU throttling, AMD/Intel GPU discovery, benchmark history, signed production installers, and end-to-end tests on physical Windows/Android devices.
 
 
 ## Desktop AI workspace
@@ -70,4 +74,4 @@ On Windows, double-click `LOOP-AI.exe` for the graphical workspace. `LOOP-AI-CLI
 
 The browser agent is not unrestricted Windows desktop control. It cannot handle passwords, payment data, OTPs, submit forms, make purchases, transfer funds, delete data, or publish content. Local/private network destinations are blocked. Browser automation requires an installed Edge/Chrome browser or a Playwright Chromium installation.
 
-The Android application supports native chat with OpenAI, DeepSeek and Claude. API keys are encrypted with Android Keystore. Android-to-Windows pairing, browser task execution and full cross-device task control are not yet implemented. Desktop tasks run only after the user starts them. Self-improvement remains a proposal-and-verification workflow; it does not self-merge or self-deploy.
+The Android application supports native chat with OpenAI, DeepSeek and Claude. API keys are encrypted with Android Keystore. Android-to-Windows pairing and cross-device task control are not yet implemented. Desktop browser tasks are journaled in SQLite and can be cancelled at safe checkpoints; queue recovery requeues expired leases but does not yet automatically resume all work after restart. Local Ollama inference is available on Windows when Ollama is installed and running locally. Self-improvement remains a proposal-and-verification workflow; it does not self-merge or self-deploy.
