@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import sys
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 
@@ -38,14 +38,14 @@ def run_audit(project: Path) -> dict:
         _run_check("ruff", [sys.executable, "-m", "ruff", "check", "."], project),
     ]
     report = {
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
         "project": str(project),
         "passed": all(check.passed for check in checks),
         "checks": [asdict(check) for check in checks],
     }
     report_dir = project / ".loop" / "reports"
     report_dir.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     report_path = report_dir / f"audit-{stamp}.json"
     report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     report["report_path"] = str(report_path)
