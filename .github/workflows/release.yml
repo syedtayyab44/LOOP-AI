@@ -24,9 +24,10 @@ jobs:
       - run: python -m pip install ".[desktop]" pyinstaller
       - run: pyinstaller --clean --onefile --windowed --name LOOP-AI --paths src --collect-all keyring --collect-all playwright packaging/windows_gui_entry.py
       - run: pyinstaller --clean --onefile --name LOOP-AI-CLI --paths src --collect-all keyring --collect-all playwright packaging/windows_entry.py
-      - name: Smoke-test CLI executable
-        run: .\dist\LOOP-AI-CLI.exe doctor
-      - uses: actions/upload-artifact@v4
+      - name: Smoke-test Windows executables
+        run: |
+          .\dist\LOOP-AI.exe --self-test
+          .\dist\LOOP-AI-CLI.exe doctor
         with:
           name: LOOP-AI-Windows-x64
           path: dist/LOOP-AI*.exe
