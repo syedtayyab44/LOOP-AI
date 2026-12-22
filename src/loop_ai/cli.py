@@ -1,0 +1,64 @@
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import sys
+from pathlib import Path
+
+from loop_ai import __version__
+from loop_ai.audit import run_audit
+from loop_ai.provider import ProviderError, request_review
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="loop", description="LOOP AI ENGINE")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("doctor")
+    commands.add_parser("audit")
+    run_parser = commands.add_parser("run")
+    run_parser.add_argument("--iterations", type=int, default=1)
+    commands.add_parser("review")
+    args = parser.parse_args()
+    project = Path.cwd()
+
+    if args.command == "doctor":
+        print(f"LOOP AI ENGINE {__version__}")
+        print(f"Python: {sys.version.split()[0]}")
+        for tool in ("git", "pytest", "ruff"):
+            print(f"{tool}: {'available' if shutil.which(tool) else 'not found'}")
+        return
+
+    if args.command == "audit":
+        report = run_audit(project)
+        print(json.dumps(report, indent=2))
+        raise SystemExit(0 if report["passed"] else 1)
+
+    if args.command == "run":
+        if not 1 <= args.iterations <= 5:
+            parser.error("--iterations must be between 1 and 5")
+        success = True
+        for index in range(args.iterations):
+            print(f"LOOP cycle {index + 1}/{args.iterations}")
+            report = run_audit(project)
+            print(f"Audit: {'PASS' if report['passed'] else 'FAIL'}")
+            print(f"Report: {report['report_path']}")
+            success = success and report["passed"]
+            if not report["passed"]:
+                break
+        raise SystemExit(0 if success else 1)
+
+    if args.command == "review":
+        reports = sorted((project / ".loop" / "reports").glob("audit-*.json"))
+        if not reports:
+            print("No audit report found. Run 'loop audit' first.", file=sys.stderr)
+            raise SystemExit(2)
+        report = json.loads(reports[-1].read_text(encoding="utf-8"))
+        try:
+            review = request_review(report)
+        except ProviderError as exc:
+            print(str(exc), file=sys.stderr)
+            raise SystemExit(2) from exc
+        output = reports[-1].with_suffix(".review.md")
+        output.write_text(review, encoding="utf-8")
+        print(f"Review saved: {output}")
