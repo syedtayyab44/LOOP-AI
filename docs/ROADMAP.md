@@ -47,7 +47,7 @@
 
 ## Verification evidence
 
-- CI: [22 tests passed and Ruff passed](https://github.com/syedtayyab44/LOOP-AI/actions/runs/51076471600).
-- Cross-platform build: [Windows executable and Android APK uploaded as workflow artifacts](https://github.com/syedtayyab44/LOOP-AI/actions/runs/51076343109).
+- CI: [22 tests passed and Ruff passed](https://github.com/syedtayyab44/LOOP-AI/actions/runs/51077157865).
+- Cross-platform build: [Windows executable and Android APK uploaded as workflow artifacts](https://github.com/syedtayyab44/LOOP-AI/actions/runs/51077157752).
 
 A roadmap checkbox is not a claim of implementation. Each item moves to complete only after code, tests, and CI evidence exist. A GitHub Release is published only after a version tag triggers both platform builds successfully.
