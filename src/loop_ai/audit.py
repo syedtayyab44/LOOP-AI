@@ -35,6 +35,7 @@ def _run_check(name: str, command: list[str], cwd: Path, env: dict[str, str]) ->
 def run_audit(project: Path) -> dict:
     project = project.resolve()
     environment = os.environ.copy()
+    environment["PYTHONDONTWRITEBYTECODE"] = "1"
     source_path = project / "src"
     if source_path.is_dir():
         current_pythonpath = environment.get("PYTHONPATH")
