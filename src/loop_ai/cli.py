@@ -8,8 +8,9 @@ from pathlib import Path
 
 from loop_ai import __version__
 from loop_ai.audit import run_audit
-from loop_ai.provider import ProviderError, request_review
 from loop_ai.hardware import hardware_snapshot, recommended_profile
+from loop_ai.improve import ImprovementError, run_improvement
+from loop_ai.provider import ProviderError, request_review
 
 
 def main() -> None:
@@ -20,6 +21,10 @@ def main() -> None:
     commands.add_parser("audit")
     run_parser = commands.add_parser("run")
     run_parser.add_argument("--iterations", type=int, default=1)
+    improve_parser = commands.add_parser(
+        "improve", help="Generate and verify bounded AI improvement proposals in an isolated worktree"
+    )
+    improve_parser.add_argument("--iterations", type=int, default=1)
     commands.add_parser("review")
     args = parser.parse_args()
     project = Path.cwd()
@@ -55,6 +60,15 @@ def main() -> None:
             if not report["passed"]:
                 break
         raise SystemExit(0 if success else 1)
+
+    if args.command == "improve":
+        try:
+            report = run_improvement(project, iterations=args.iterations)
+        except (ImprovementError, ProviderError) as exc:
+            print(f"Improvement stopped safely: {exc}", file=sys.stderr)
+            raise SystemExit(2) from exc
+        print(json.dumps(report, indent=2))
+        return
 
     if args.command == "review":
         reports = sorted((project / ".loop" / "reports").glob("audit-*.json"))
