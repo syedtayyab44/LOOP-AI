@@ -10,6 +10,7 @@ from tkinter import messagebox, ttk
 
 from loop_ai.agent import run_browser_task
 from loop_ai.provider import ProviderError, request_chat
+from loop_ai.runtime import TaskQueue
 
 APP_BG = "#0b1017"
 SIDEBAR = "#111923"
@@ -22,6 +23,7 @@ PROVIDERS = {
     "OpenAI": ("openai", "https://api.openai.com/v1", "gpt-4.1-mini"),
     "DeepSeek": ("openai", "https://api.deepseek.com/v1", "deepseek-chat"),
     "Claude": ("anthropic", "https://api.anthropic.com", "claude-sonnet-4-5-20250929"),
+    "Local Ollama": ("ollama", "http://127.0.0.1:11434", "qwen2.5:7b"),
 }
 
 
@@ -58,6 +60,9 @@ class LoopDesktop:
         self.events: queue.Queue = queue.Queue()
         self.history: list[dict[str, str]] = []
         self.busy = False
+        self.cancel_event: threading.Event | None = None
+        self.task_queue = TaskQueue(_config_dir() / "tasks.sqlite3")
+        self.task_queue.recover()
         self._style()
         self._build()
         self.root.after(120, self._drain_events)
@@ -145,7 +150,8 @@ class LoopDesktop:
         controls = ttk.Frame(self.agent_page)
         controls.pack(fill="x")
         ttk.Button(controls, text="Run browser task", style="Accent.TButton", command=self._run_agent).pack(side="left")
-        ttk.Label(controls, text="Max 8 planning rounds • Max 12 browser actions", style="Muted.TLabel").pack(side="left", padx=14)
+        ttk.Button(controls, text="Cancel task", command=self._cancel_task).pack(side="left", padx=8)
+        ttk.Label(controls, text="Persistent queue • Max 8 planning rounds • Max 12 browser actions", style="Muted.TLabel").pack(side="left", padx=8)
         self.agent_output = tk.Text(self.agent_page, bg=SIDEBAR, fg=TEXT, insertbackground=TEXT, wrap="word", relief="flat", padx=14, pady=12, font=("Consolas", 10), state="disabled")
         self.agent_output.pack(fill="both", expand=True, pady=(16, 0))
 
@@ -204,11 +210,12 @@ class LoopDesktop:
             name = provider.get()
             api_provider, base_url, default_model = PROVIDERS[name]
             try:
-                if key.get().strip():
-                    keyring.set_password("loop-ai-engine", name, key.get().strip())
-                elif not keyring.get_password("loop-ai-engine", name):
-                    messagebox.showerror("API key required", "Paste an API key for this provider.", parent=dialog)
-                    return
+                if api_provider != "ollama":
+                    if key.get().strip():
+                        keyring.set_password("loop-ai-engine", name, key.get().strip())
+                    elif not keyring.get_password("loop-ai-engine", name):
+                        messagebox.showerror("API key required", "Paste an API key for this provider.", parent=dialog)
+                        return
             except Exception as exc:  # noqa: BLE001
                 messagebox.showerror("Secure storage error", str(exc), parent=dialog)
                 return
@@ -221,15 +228,21 @@ class LoopDesktop:
         ttk.Button(frame, text="Save securely", style="Accent.TButton", command=save).pack(anchor="e")
 
     def _credentials(self) -> dict:
+        name = self.config.get("provider", "DeepSeek")
+        api_provider, default_url, default_model = PROVIDERS[name]
+        if api_provider == "ollama":
+            return {
+                "LOOP_PROVIDER": "ollama",
+                "LOOP_MODEL_BASE_URL": self.config.get("base_url", default_url),
+                "LOOP_MODEL_NAME": self.config.get("model", default_model),
+            }
         try:
             import keyring
         except ImportError as exc:
             raise ProviderError("Install the LOOP AI desktop build to enable secure API-key storage.") from exc
-        name = self.config.get("provider", "DeepSeek")
         api_key = keyring.get_password("loop-ai-engine", name)
         if not api_key:
             raise ProviderError(f"No API key saved for {name}. Open Settings / API key first.")
-        api_provider, default_url, default_model = PROVIDERS[name]
         return {
             "LOOP_PROVIDER": api_provider,
             "LOOP_MODEL_BASE_URL": self.config.get("base_url", default_url),
@@ -258,15 +271,28 @@ class LoopDesktop:
         task = self.task_input.get("1.0", "end").strip()
         if not task or self.busy:
             return
-        self._write(self.agent_output, f"\n> TASK: {task}\nStarting visible browser session...\n")
-        self._start_worker("agent", lambda: self._agent_worker(task))
+        task_id = self.task_queue.enqueue("browser", {"task": task})
+        self.cancel_event = threading.Event()
+        self._write(self.agent_output, f"\n> TASK: {task}\nQueued as {task_id}. Starting visible browser session...\n")
+        self._start_worker("agent", lambda: self._agent_worker(task_id, task))
 
-    def _agent_worker(self, task: str) -> None:
+    def _cancel_task(self) -> None:
+        if self.cancel_event is not None:
+            self.cancel_event.set()
+            self.status.configure(text="Cancellation requested • stopping at the next safe checkpoint")
+            self._write(self.activity_output, "Cancellation requested by user.\n")
+
+    def _agent_worker(self, task_id: str, task: str) -> None:
         try:
+            claimed = self.task_queue.claim()
+            if not claimed or claimed["id"] != task_id:
+                raise RuntimeError("Task queue could not claim the newly queued task.")
             env = self._credentials()
-            result = run_browser_task(task, max_steps=8, env=env)
+            result = run_browser_task(task, max_steps=8, env=env, cancel_event=self.cancel_event)
+            self.task_queue.finish(task_id, result)
             self.events.put(("agent_ok", result))
         except Exception as exc:  # noqa: BLE001
+            self.task_queue.fail(task_id, str(exc))
             self.events.put(("error", str(exc)))
 
     def _start_worker(self, label: str, target) -> None:
