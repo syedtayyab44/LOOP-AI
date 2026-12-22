@@ -29,7 +29,7 @@ class BrowserSession:
         except ImportError as exc:
             raise RuntimeError(
                 "Browser automation requires the optional dependency. Install with: "
-                "python -m pip install -e ".[browser]""
+                "python -m pip install -e \".[browser]\""
             ) from exc
         self._playwright = sync_playwright().start()
         self._browser = self._playwright.chromium.launch(headless=self.headless)
