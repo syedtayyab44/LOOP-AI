@@ -34,7 +34,7 @@ The Python detector does not enumerate AMD/Intel GPUs, benchmark throughput, con
 
 ## Build and release
 
-- Windows: GitHub Actions builds and smoke-tests `LOOP-AI.exe` on Windows x64. The executable includes the desktop workspace, Keyring and Playwright libraries; an installed Edge/Chrome or Playwright Chromium browser is still required for browser tasks.
+- Windows: GitHub Actions builds a GUI-first `LOOP-AI.exe` plus a separate `LOOP-AI-CLI.exe`; CI smoke-tests both on Windows x64. The executable includes the desktop workspace, Keyring and Playwright libraries; an installed Edge/Chrome or Playwright Chromium browser is still required for browser tasks.
 - Android: GitHub Actions builds a debug-signed APK from the native Kotlin app.
 - A Git tag matching `v*` triggers both builds and publishes their artifacts together as a GitHub Release.
 - Debug APKs are suitable for testing, not Play Store distribution. A production Android release needs a protected signing key and release build configuration.
