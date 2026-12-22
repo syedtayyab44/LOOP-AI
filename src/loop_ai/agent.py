@@ -75,6 +75,10 @@ def run_browser_task(task: str, max_steps: int = 8, headless: bool = False) -> d
                         raise AgentError(f"Unsupported tool: {tool}")
                 except (KeyError, TypeError, ValueError) as exc:
                     raise AgentError(f"Invalid arguments for {tool}: {exc}") from exc
+                except AgentError:
+                    raise
+                except Exception as exc:
+                    raise AgentError(f"Browser action {tool} failed: {exc}") from exc
                 history.append({"tool": str(tool), "result": result})
                 actions_done += 1
             if plan.get("done"):
