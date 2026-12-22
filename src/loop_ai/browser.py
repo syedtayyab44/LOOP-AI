@@ -11,7 +11,8 @@ class BrowserSafetyError(RuntimeError):
 
 BLOCKED_ACTION_WORDS = (
     "delete", "remove account", "purchase", "buy now", "pay now", "checkout",
-    "transfer", "send", "submit", "confirm", "save changes", "create account",\n    "place order", "book", "reserve", "unsubscribe", "publish", "post",
+    "transfer", "send", "submit", "confirm", "save changes", "create account",
+    "place order", "book", "reserve", "unsubscribe", "publish", "post",
 )
 
 
