@@ -2,22 +2,34 @@ package com.loopai.app
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
-import android.content.Context
-import android.widget.Button
+import android.widget.ArrayAdapter
 import android.widget.EditText
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.KeyStore
+import java.util.concurrent.Executors
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 class MainActivity : Activity() {
     private val bg = Color.rgb(10, 14, 20)
@@ -27,10 +39,15 @@ class MainActivity : Activity() {
     private val text = Color.rgb(238, 243, 249)
     private val muted = Color.rgb(145, 158, 175)
     private val accent = Color.rgb(113, 226, 190)
+    private val executor = Executors.newSingleThreadExecutor()
+    private val conversation = mutableListOf<JSONObject>()
+    private val prefs by lazy { getSharedPreferences("loop_ai_settings", Context.MODE_PRIVATE) }
     private lateinit var messages: LinearLayout
     private lateinit var scroll: ScrollView
     private lateinit var composer: EditText
     private lateinit var modelButton: TextView
+    private lateinit var statusLabel: TextView
+    private lateinit var sendButton: TextView
     private var selectedModel = "DeepSeek"
     private var messageCount = 0
 
@@ -39,7 +56,13 @@ class MainActivity : Activity() {
         window.statusBarColor = bg
         window.navigationBarColor = bg
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        selectedModel = prefs.getString("provider", "DeepSeek") ?: "DeepSeek"
         buildWorkspace()
+    }
+
+    override fun onDestroy() {
+        executor.shutdownNow()
+        super.onDestroy()
     }
 
     private fun buildWorkspace() {
@@ -48,7 +71,6 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
             setPadding(dp(16), dp(12), dp(16), dp(12))
         }
-
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -81,18 +103,16 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(2), dp(13), 0, dp(12))
         }
-        val dot = label("●", 9f, accent, true)
-        status.addView(dot)
-        status.addView(label("  UI preview  ·  Provider not connected", 11f, muted, false))
+        status.addView(label("●", 9f, accent, true))
+        statusLabel = label("  Ready · Add your provider API key", 11f, muted, false)
+        status.addView(statusLabel)
         status.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         status.addView(label("⋯", 22f, muted, true).apply {
             setPadding(dp(8), 0, dp(4), 0)
             setOnClickListener { showWorkspaceMenu() }
         })
         root.addView(status)
-
-        val divider = View(this).apply { setBackgroundColor(border) }
-        root.addView(divider, LinearLayout.LayoutParams(-1, dp(1)))
+        root.addView(View(this).apply { setBackgroundColor(border) }, LinearLayout.LayoutParams(-1, dp(1)))
 
         scroll = ScrollView(this).apply {
             isFillViewport = true
@@ -133,31 +153,27 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val attach = smallControl("＋") {
-            Toast.makeText(this, "Attachments will be enabled with the engine integration.", Toast.LENGTH_SHORT).show()
-        }
-        val tools = smallControl("⚙") { showSettingsInfo() }
-        val spacer = View(this)
-        val send = label("↑", 20f, bg, true).apply {
+        controls.addView(smallControl("＋") {
+            Toast.makeText(this, "File attachments are not available yet.", Toast.LENGTH_SHORT).show()
+        })
+        controls.addView(smallControl("⚙") { showSettingsInfo() })
+        controls.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        controls.addView(label("Enter to send", 10f, muted, false).apply {
+            setPadding(0, 0, dp(10), 0)
+        })
+        sendButton = label("↑", 20f, bg, true).apply {
             gravity = Gravity.CENTER
             background = rounded(accent, 16)
             setPadding(dp(15), dp(7), dp(15), dp(7))
             setOnClickListener { sendMessage() }
         }
-        controls.addView(attach)
-        controls.addView(tools)
-        controls.addView(spacer, LinearLayout.LayoutParams(0, 1, 1f))
-        controls.addView(label("Enter to send", 10f, muted, false).apply {
-            setPadding(0, 0, dp(10), 0)
-        })
-        controls.addView(send)
+        controls.addView(sendButton)
         composerPanel.addView(controls)
         root.addView(composerPanel, LinearLayout.LayoutParams(-1, -2))
         root.addView(label("LOOP can make mistakes. Verify important information.", 10f, muted, false).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(9), 0, 0)
         })
-
         setContentView(root)
         showWelcome()
     }
@@ -168,12 +184,11 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(8), dp(42), dp(8), dp(24))
         }
-        val mark = label("◉", 34f, accent, true).apply {
+        intro.addView(label("◉", 34f, accent, true).apply {
             gravity = Gravity.CENTER
             background = rounded(panel2, 24)
             setPadding(dp(18), dp(10), dp(18), dp(10))
-        }
-        intro.addView(mark)
+        })
         intro.addView(label("What can I help you build?", 25f, text, true).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(22), 0, dp(8))
@@ -182,23 +197,18 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         })
         messages.addView(intro)
-
-        val suggestions = listOf(
-            "Explain a complex topic",
-            "Help me debug code",
-            "Plan a new project",
-            "Review my ideas"
-        )
-        val grid = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
+        val suggestions = listOf("Explain a complex topic", "Help me debug code", "Plan a new project", "Review my ideas")
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         for (pair in suggestions.chunked(2)) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             pair.forEach { prompt ->
                 val chip = label(prompt, 12f, text, false).apply {
                     background = rounded(panel, 14, border)
                     setPadding(dp(12), dp(14), dp(8), dp(14))
-                    setOnClickListener { composer.setText(prompt); composer.setSelection(composer.text.length) }
+                    setOnClickListener {
+                        composer.setText(prompt)
+                        composer.setSelection(composer.text.length)
+                    }
                 }
                 row.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply {
                     setMargins(dp(3), dp(4), dp(3), dp(4))
@@ -213,16 +223,253 @@ class MainActivity : Activity() {
     private fun sendMessage() {
         val value = composer.text.toString().trim()
         if (value.isEmpty()) return
+        if (readApiKey(selectedModel).isNullOrBlank()) {
+            Toast.makeText(this, "Add an API key in Settings first.", Toast.LENGTH_LONG).show()
+            showSettingsInfo()
+            return
+        }
         if (messageCount == 0) messages.removeAllViews()
         messageCount++
         addBubble(value, true)
+        conversation.add(JSONObject().put("role", "user").put("content", value))
         composer.setText("")
         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         imm.hideSoftInputFromWindow(composer.windowToken, 0)
-        addBubble(
-            "Your message is ready. Connect an AI provider in a future engine update to receive live responses. This preview does not send your text to any service.",
-            false
+        sendButton.isEnabled = false
+        statusLabel.text = "  $selectedModel · Thinking..."
+        val historySnapshot = conversation.map { JSONObject(it.toString()) }
+        executor.execute {
+            try {
+                val reply = requestProviderReply(selectedModel, historySnapshot)
+                conversation.add(JSONObject().put("role", "assistant").put("content", reply))
+                runOnUiThread {
+                    addBubble(reply, false)
+                    statusLabel.text = "  $selectedModel · Connected"
+                    sendButton.isEnabled = true
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    addBubble("Request failed: " + (error.message ?: "Unknown provider error"), false)
+                    statusLabel.text = "  Provider request failed · Check settings/network"
+                    sendButton.isEnabled = true
+                }
+            }
+        }
+    }
+
+    private fun requestProviderReply(provider: String, history: List<JSONObject>): String {
+        val apiKey = readApiKey(provider) ?: throw IllegalStateException("API key is not saved.")
+        val model = prefs.getString("model_$provider", defaultModel(provider)) ?: defaultModel(provider)
+        val endpoint = when (provider) {
+            "Claude" -> "https://api.anthropic.com/v1/messages"
+            "DeepSeek" -> "https://api.deepseek.com/v1/chat/completions"
+            else -> "https://api.openai.com/v1/chat/completions"
+        }
+        val body = JSONObject().put("model", model)
+        val payloadMessages = JSONArray()
+        history.takeLast(20).forEach { item ->
+            payloadMessages.put(JSONObject().put("role", item.getString("role")).put("content", item.getString("content")))
+        }
+        if (provider == "Claude") {
+            body.put("max_tokens", 2048)
+            body.put("system", "You are LOOP AI, a helpful and precise assistant. Be honest about actions and capabilities.")
+            body.put("messages", payloadMessages)
+        } else {
+            val allMessages = JSONArray()
+            allMessages.put(JSONObject().put("role", "system").put("content", "You are LOOP AI, a helpful and precise assistant. Be honest about actions and capabilities."))
+            for (i in 0 until payloadMessages.length()) allMessages.put(payloadMessages.getJSONObject(i))
+            body.put("messages", allMessages)
+            body.put("temperature", 0.2)
+        }
+        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 20_000
+            readTimeout = 90_000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            if (provider == "Claude") {
+                setRequestProperty("x-api-key", apiKey)
+                setRequestProperty("anthropic-version", "2023-06-01")
+            } else {
+                setRequestProperty("Authorization", "Bearer $apiKey")
+            }
+        }
+        try {
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val responseText = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            if (status !in 200..299) {
+                val message = try {
+                    JSONObject(responseText).optJSONObject("error")?.optString("message")
+                } catch (_: Exception) {
+                    null
+                }
+                throw IllegalStateException(message ?: "HTTP $status from provider")
+            }
+            val json = JSONObject(responseText)
+            val answer = if (provider == "Claude") {
+                val blocks = json.optJSONArray("content") ?: JSONArray()
+                (0 until blocks.length()).mapNotNull { index ->
+                    blocks.optJSONObject(index)?.takeIf { it.optString("type") == "text" }?.optString("text")
+                }.joinToString("\n")
+            } else {
+                json.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
+            }
+            if (answer.isBlank()) throw IllegalStateException("Provider returned an empty response.")
+            return answer
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun showModelPicker() {
+        val models = arrayOf("DeepSeek", "ChatGPT / OpenAI", "Claude")
+        AlertDialog.Builder(this)
+            .setTitle("Choose a provider")
+            .setItems(models) { _, which ->
+                selectedModel = when (which) {
+                    1 -> "OpenAI"
+                    2 -> "Claude"
+                    else -> "DeepSeek"
+                }
+                prefs.edit().putString("provider", selectedModel).apply()
+                modelButton.text = "$selectedModel  ▾"
+                statusLabel.text = if (readApiKey(selectedModel).isNullOrBlank()) {
+                    "  Add your $selectedModel API key in Settings"
+                } else {
+                    "  $selectedModel · Ready"
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showWorkspaceMenu() {
+        val options = arrayOf("＋  New chat", "◷  Recent chats", "⚙  Settings", "ⓘ  About LOOP AI")
+        AlertDialog.Builder(this)
+            .setTitle("LOOP AI")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> {
+                        messages.removeAllViews()
+                        conversation.clear()
+                        messageCount = 0
+                        showWelcome()
+                    }
+                    1 -> Toast.makeText(this, "Conversation history is kept for this session only.", Toast.LENGTH_SHORT).show()
+                    2 -> showSettingsInfo()
+                    3 -> AlertDialog.Builder(this).setTitle("LOOP AI").setMessage(
+                        "A provider-powered AI chat workspace. Browser and desktop task automation are being developed separately."
+                    ).setPositiveButton("Close", null).show()
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun showSettingsInfo() {
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), 0)
+        }
+        val providers = arrayOf("DeepSeek", "OpenAI", "Claude")
+        val providerSpinner = Spinner(this)
+        providerSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, providers)
+        providerSpinner.setSelection(providers.indexOf(selectedModel).coerceAtLeast(0))
+        form.addView(label("Provider", 12f, muted, true))
+        form.addView(providerSpinner)
+        val modelInput = EditText(this).apply {
+            setText(prefs.getString("model_$selectedModel", defaultModel(selectedModel)))
+            hint = "Model ID"
+            setTextColor(text)
+            setHintTextColor(muted)
+            setSingleLine(true)
+        }
+        form.addView(label("Model ID", 12f, muted, true))
+        form.addView(modelInput)
+        val keyInput = EditText(this).apply {
+            hint = "Paste API key"
+            setTextColor(text)
+            setHintTextColor(muted)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+        }
+        form.addView(label("API key", 12f, muted, true))
+        form.addView(keyInput)
+        form.addView(label("API key is encrypted with Android Keystore and is not stored as plain text. Provider API usage may incur charges.", 10f, muted, false))
+        AlertDialog.Builder(this)
+            .setTitle("Connect an AI provider")
+            .setView(form)
+            .setPositiveButton("Save securely") { _, _ ->
+                val provider = providerSpinner.selectedItem.toString()
+                val model = modelInput.text.toString().trim().ifBlank { defaultModel(provider) }
+                val apiKey = keyInput.text.toString().trim()
+                try {
+                    if (apiKey.isNotBlank()) saveApiKey(provider, apiKey)
+                    if (readApiKey(provider).isNullOrBlank()) {
+                        Toast.makeText(this, "API key is required for $provider.", Toast.LENGTH_LONG).show()
+                        return@setPositiveButton
+                    }
+                    selectedModel = provider
+                    prefs.edit()
+                        .putString("provider", provider)
+                        .putString("model_$provider", model)
+                        .apply()
+                    modelButton.text = "$selectedModel  ▾"
+                    statusLabel.text = "  $selectedModel · API key stored securely"
+                    Toast.makeText(this, "$provider configured.", Toast.LENGTH_SHORT).show()
+                } catch (error: Exception) {
+                    Toast.makeText(this, "Secure storage error: " + error.message, Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun defaultModel(provider: String): String = when (provider) {
+        "OpenAI" -> "gpt-4.1-mini"
+        "Claude" -> "claude-sonnet-4-5-20250929"
+        else -> "deepseek-chat"
+    }
+
+    private fun getOrCreateEncryptionKey(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val alias = "loop_ai_api_key_aes"
+        val existing = store.getKey(alias, null)
+        if (existing is SecretKey) return existing
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                alias,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
         )
+        return generator.generateKey()
+    }
+
+    private fun saveApiKey(provider: String, apiKey: String) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateEncryptionKey())
+        val encrypted = cipher.doFinal(apiKey.toByteArray(Charsets.UTF_8))
+        prefs.edit()
+            .putString("key_iv_$provider", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+            .putString("key_data_$provider", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+            .apply()
+    }
+
+    private fun readApiKey(provider: String): String? {
+        val ivValue = prefs.getString("key_iv_$provider", null) ?: return null
+        val dataValue = prefs.getString("key_data_$provider", null) ?: return null
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        val iv = Base64.decode(ivValue, Base64.NO_WRAP)
+        val data = Base64.decode(dataValue, Base64.NO_WRAP)
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateEncryptionKey(), GCMParameterSpec(128, iv))
+        return String(cipher.doFinal(data), Charsets.UTF_8)
     }
 
     private fun addBubble(value: String, isUser: Boolean) {
@@ -235,53 +482,16 @@ class MainActivity : Activity() {
             background = rounded(if (isUser) Color.rgb(35, 66, 62) else panel2, 18)
             setPadding(dp(14), dp(12), dp(14), dp(12))
         }
-        row.addView(bubble, LinearLayout.LayoutParams(
-            if (isUser) (resources.displayMetrics.widthPixels * 0.78f).toInt() else (resources.displayMetrics.widthPixels * 0.88f).toInt(),
-            -2
-        ))
+        row.addView(
+            bubble,
+            LinearLayout.LayoutParams(
+                if (isUser) (resources.displayMetrics.widthPixels * 0.78f).toInt()
+                else (resources.displayMetrics.widthPixels * 0.88f).toInt(),
+                -2
+            )
+        )
         messages.addView(row)
         scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
-    }
-
-    private fun showModelPicker() {
-        val models = arrayOf("DeepSeek", "ChatGPT / OpenAI", "Claude", "Local model")
-        AlertDialog.Builder(this)
-            .setTitle("Choose a model")
-            .setItems(models) { _, which ->
-                selectedModel = models[which]
-                modelButton.text = "$selectedModel  ▾"
-                Toast.makeText(this, "$selectedModel selected · provider not connected", Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun showWorkspaceMenu() {
-        val options = arrayOf("＋  New chat", "◷  Recent chats", "⚙  Settings", "ⓘ  About LOOP AI")
-        AlertDialog.Builder(this)
-            .setTitle("LOOP AI")
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> { messages.removeAllViews(); messageCount = 0; showWelcome() }
-                    1 -> Toast.makeText(this, "Conversation history is not enabled yet.", Toast.LENGTH_SHORT).show()
-                    2 -> showSettingsInfo()
-                    3 -> AlertDialog.Builder(this).setTitle("LOOP AI").setMessage(
-                        "A safety-first AI workspace for chat, coding, browser tasks and verified improvements.\n\nCurrent screen: interface preview."
-                    ).setPositiveButton("Close", null).show()
-                }
-            }
-            .setNegativeButton("Close", null)
-            .show()
-    }
-
-    private fun showSettingsInfo() {
-        AlertDialog.Builder(this)
-            .setTitle("Provider settings")
-            .setMessage(
-                "Provider setup is not connected to this Android screen yet. API keys are not requested or stored in this UI preview.\n\nPlanned providers: OpenAI, DeepSeek, Claude and local models."
-            )
-            .setPositiveButton("Got it", null)
-            .show()
     }
 
     private fun smallControl(symbol: String, action: () -> Unit): TextView =
