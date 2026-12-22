@@ -51,7 +51,7 @@ def test_improvement_is_verified_in_worktree_and_exported(tmp_path: Path, monkey
     (project / "tests").mkdir()
     (project / "src" / "sample.py").write_text("VALUE = 1\n", encoding="utf-8")
     sample_test = (
-        "from pathlib import Path\n"
+        "from pathlib import Path\n\n"
         "from sample import VALUE\n\n\n"
         "def test_value() -> None:\n"
         "    source = Path(__import__('sample').__file__).resolve()\n"
