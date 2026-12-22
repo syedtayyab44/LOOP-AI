@@ -31,6 +31,16 @@ Run `loop review` to save a written review, or `loop improve --iterations 1` to 
 
 See [the self-improvement guide](docs/SELF_IMPROVEMENT.md).
 
+## Chat-driven project builder
+
+Configure a model using the provider settings above, then run:
+
+```powershell
+loop build --prompt "Create a FastAPI task API with SQLite and pytest tests" --output ./my-task-api
+```
+
+LOOP asks the configured model for a structured project manifest, validates every path and file size, and writes files only into a new or empty output directory. It never overwrites existing files, executes generated code, installs packages, or creates/pushes a GitHub repository automatically. Review the output, run its documented checks, and publish it as a separate repository only after review.
+
 ## Browser task agent
 
 Install `python -m pip install -e ".[agent]"` and `python -m playwright install chromium`, configure OpenAI-compatible, DeepSeek, or Claude credentials using environment variables, then run `loop agent --task "Open https://example.com and summarize it"`. See [browser agent setup and safety limits](docs/BROWSER_AGENT.md). This is bounded browser automation, not full desktop control.
