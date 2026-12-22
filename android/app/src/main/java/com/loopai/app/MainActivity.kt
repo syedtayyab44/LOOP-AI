@@ -256,13 +256,59 @@ class MainActivity : Activity() {
                     sendButton.isEnabled = true
                 }
             } catch (error: Exception) {
+                val detail = error.message ?: "Unknown provider error"
+                val (friendlyMessage, status) = explainProviderError(selectedModel, detail)
                 runOnUiThread {
-                    addBubble("Request failed: " + (error.message ?: "Unknown provider error"), false)
-                    statusLabel.text = "  Provider request failed · Check settings/network"
+                    addBubble(friendlyMessage + "\n\nProvider detail: " + detail, false)
+                    statusLabel.text = "  $selectedModel · $status"
                     requestInProgress = false
                     sendButton.isEnabled = true
                 }
             }
+        }
+    }
+
+    private fun explainProviderError(provider: String, detail: String): Pair<String, String> {
+        val message = detail.lowercase()
+        return when {
+            message.contains("insufficient balance") ||
+                message.contains("balance is insufficient") ||
+                message.contains("quota exceeded") ||
+                message.contains("billing") -> Pair(
+                    "$provider account has insufficient balance or available API credits. Add credits or check billing in your provider dashboard, then try again.",
+                    "Billing/credits required"
+                )
+            message.contains("invalid api key") ||
+                message.contains("incorrect api key") ||
+                message.contains("authentication") ||
+                message.contains("unauthorized") ||
+                message.contains("http 401") -> Pair(
+                    "$provider rejected the API key. Check the key in Settings and save a valid key.",
+                    "API key needs attention"
+                )
+            message.contains("rate limit") ||
+                message.contains("too many requests") ||
+                message.contains("http 429") -> Pair(
+                    "$provider rate limit reached. Wait briefly and try again, or check your provider limits.",
+                    "Rate limited · Retry later"
+                )
+            message.contains("http 403") ||
+                message.contains("permission") ||
+                message.contains("access denied") -> Pair(
+                    "$provider denied this request. Check your account access, model permissions, and API project settings.",
+                    "Provider access denied"
+                )
+            message.contains("unable to resolve host") ||
+                message.contains("timeout") ||
+                message.contains("connection") ||
+                message.contains("network") -> Pair(
+                    "Could not reach $provider. Check your internet connection and try again.",
+                    "Network unavailable"
+                )
+            else -> Pair(
+                "$provider could not complete the request. Check the provider details below; your message is still available in this chat.",
+                "Request failed · See details"
+            )
         }
     }
 
