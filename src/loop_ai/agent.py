@@ -3,8 +3,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from loop_ai.browser import BrowserSession
-from loop_ai.provider import request_agent_plan
+import loop_ai.browser
+import loop_ai.provider
 
 
 SYSTEM = """You are LOOP, a cautious browser task agent operating a visible browser.
@@ -41,14 +41,14 @@ def run_browser_task(task: str, max_steps: int = 8, headless: bool = False) -> d
 
     history: list[dict[str, str]] = []
     actions_done = 0
-    with BrowserSession(max_actions=min(12, max_steps * 2), headless=headless) as browser:
+    with loop_ai.browser.BrowserSession(max_actions=min(12, max_steps * 2), headless=headless) as browser:
         for _ in range(max_steps):
             prompt = json.dumps({
                 "task": task,
                 "action_budget_remaining": min(12, max_steps * 2) - actions_done,
                 "history": history[-12:],
             }, ensure_ascii=False)
-            plan = _parse_plan(request_agent_plan(prompt, SYSTEM))
+            plan = _parse_plan(loop_ai.provider.request_agent_plan(prompt, SYSTEM))
             if plan.get("done") and not plan.get("actions"):
                 return {
                     "completed": True,
