@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install . pyinstaller
+      - run: python -m pip install ".[hardware]" pyinstaller
       - run: pyinstaller --clean --onefile --name LOOP-AI --paths src packaging/windows_entry.py
       - name: Smoke-test Windows executable
         run: .\dist\LOOP-AI.exe doctor
