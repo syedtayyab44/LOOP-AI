@@ -1,7 +1,5 @@
-from __future__ import annotations
-
 import json
-from typing import Any
+import typing
 
 
 SYSTEM = """You are LOOP, a cautious browser task agent operating a visible browser.
@@ -16,7 +14,7 @@ class AgentError(RuntimeError):
     pass
 
 
-def _parse_plan(raw: str) -> dict[str, Any]:
+def _parse_plan(raw: str) -> dict[str, typing.Any]:
     try:
         plan = json.loads(raw)
     except json.JSONDecodeError as exc:
