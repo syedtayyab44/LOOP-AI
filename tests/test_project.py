@@ -12,8 +12,8 @@ from loop_ai.project import (
 
 def test_validate_project_spec_accepts_normal_files():
     files = validate_project_spec({"files": [
-        {"path": "src/main.py", "content": "print('hello')\\n"},
-        {"path": "README.md", "content": "# Demo\\n"},
+        {"path": "src/main.py", "content": "print('hello')\n"},
+        {"path": "README.md", "content": "# Demo\n"},
     ]})
     assert sorted(files) == ["README.md", "src/main.py"]
 
@@ -45,8 +45,8 @@ def test_build_project_writes_and_verifies_validated_files(tmp_path, monkeypatch
     from loop_ai import project
     monkeypatch.setattr(project, "request_project_spec", lambda prompt, env=None: json.dumps({
         "files": [
-            {"path": "README.md", "content": "# Demo\\n"},
-            {"path": "src/app.py", "content": "print('ok')\\n"},
+            {"path": "README.md", "content": "# Demo\n"},
+            {"path": "src/app.py", "content": "print('ok')\n"},
             {"path": "package.json", "content": '{"scripts": {"test": "node --test"}}'},
         ]
     }))
@@ -60,7 +60,7 @@ def test_build_project_writes_and_verifies_validated_files(tmp_path, monkeypatch
 
 def test_static_verification_rejects_invalid_python_and_json():
     report = verify_project_files({
-        "main.py": "def broken(:\\n pass",
+        "main.py": "def broken(:\n pass",
         "package.json": "{not json}",
     })
     assert report["passed"] is False
@@ -69,7 +69,7 @@ def test_static_verification_rejects_invalid_python_and_json():
 
 def test_static_verification_does_not_execute_code(tmp_path):
     marker = tmp_path / "should-not-exist"
-    source = f"from pathlib import Path\\nPath({str(marker)!r}).touch()\\n"
+    source = f"from pathlib import Path\nPath({str(marker)!r}).touch()\n"
     report = verify_project_files({"main.py": source})
     assert report["passed"] is True
     assert report["execution_performed"] is False
