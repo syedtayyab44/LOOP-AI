@@ -43,3 +43,45 @@ def test_cancelled_running_task_has_cancelled_terminal_state(tmp_path):
     assert queue.cancel(task_id)
     queue.fail(task_id, "cancelled by user")
     assert queue.get(task_id)["status"] == "cancelled"
+
+
+def test_cancelled_task_cannot_be_marked_completed(tmp_path):
+    queue = TaskQueue(tmp_path / "queue.sqlite3")
+    task_id = queue.enqueue("browser", {})
+    assert queue.claim(task_id)
+    assert queue.cancel(task_id)
+    assert queue.finish(task_id, {"completed": True})
+    assert queue.get(task_id)["status"] == "cancelled"
+
+
+def test_cancellation_is_detected_from_database_after_restart(tmp_path):
+    path = tmp_path / "queue.sqlite3"
+    first = TaskQueue(path)
+    task_id = first.enqueue("browser", {})
+    first.claim(task_id)
+    first.cancel(task_id)
+
+    second = TaskQueue(path)
+    try:
+        second.cancellation_point(task_id)
+    except TaskCancelled:
+        pass
+    else:
+        raise AssertionError("durable cancellation was not detected")
+
+
+def test_recovery_marks_cancel_requested_as_cancelled(tmp_path):
+    queue = TaskQueue(tmp_path / "queue.sqlite3")
+    task_id = queue.enqueue("browser", {})
+    queue.claim(task_id)
+    queue.cancel(task_id)
+    queue.recover()
+    assert queue.get(task_id)["status"] == "cancelled"
+
+
+def test_heartbeat_returns_false_for_non_running_task(tmp_path):
+    queue = TaskQueue(tmp_path / "queue.sqlite3")
+    task_id = queue.enqueue("browser", {})
+    assert not queue.heartbeat(task_id)
+    queue.claim(task_id)
+    assert queue.heartbeat(task_id)
