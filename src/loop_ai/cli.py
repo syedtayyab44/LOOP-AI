@@ -9,12 +9,14 @@ from pathlib import Path
 from loop_ai import __version__
 from loop_ai.audit import run_audit
 from loop_ai.provider import ProviderError, request_review
+from loop_ai.hardware import hardware_snapshot, recommended_profile
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="loop", description="LOOP AI ENGINE")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor")
+    commands.add_parser("hardware", help="Show detected hardware and a safe execution profile")
     commands.add_parser("audit")
     run_parser = commands.add_parser("run")
     run_parser.add_argument("--iterations", type=int, default=1)
@@ -27,6 +29,12 @@ def main() -> None:
         print(f"Python: {sys.version.split()[0]}")
         for tool in ("git", "pytest", "ruff"):
             print(f"{tool}: {'available' if shutil.which(tool) else 'not found'}")
+        return
+
+    if args.command == "hardware":
+        snapshot = hardware_snapshot(project)
+        snapshot["recommended_profile"] = recommended_profile(snapshot)
+        print(json.dumps(snapshot, indent=2))
         return
 
     if args.command == "audit":
