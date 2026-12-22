@@ -46,9 +46,9 @@ See [installation instructions](docs/INSTALL.md) for both platforms. The Windows
 
 ## Current scope
 
-Implemented: CLI diagnostics, hardware snapshot/profile hints, pytest/Ruff audit, JSON reports, optional model review, bounded diff proposals, static patch validation, disposable-worktree verification, Windows packaging workflow, and Android diagnostics app shell.
+Implemented: Windows GUI-first AI workspace and separate CLI, OpenAI/DeepSeek/Claude chat, OS credential-manager API-key storage, visible bounded browser agent, localhost/private-network browser blocking, CLI diagnostics, hardware snapshot/profile hints, pytest/Ruff audit, JSON reports, bounded diff proposals, static patch validation, disposable-worktree verification, Android provider chat with Android Keystore API-key encryption, and Windows/Android build workflows.
 
-Not yet implemented: full Windows desktop/app control, authenticated Android-to-Windows pairing, real adaptive CPU/RAM/GPU throttling, AMD/Intel GPU discovery, local model inference, long-running task queue, benchmark history, signed production installers, and automatic pull-request creation.
+Not yet implemented: unrestricted or general-purpose Windows desktop control, authenticated Android-to-Windows pairing, Android task execution, persistent/resumable task queue, cancellation and crash recovery, real adaptive CPU/RAM/GPU throttling, AMD/Intel GPU discovery, local model inference, benchmark history, signed production installers, live browser end-to-end tests, and automatic pull-request creation.
 
 
 ## Desktop AI workspace
@@ -62,7 +62,7 @@ loop app
 
 Open **Settings / API key**, choose OpenAI, DeepSeek, or Claude, enter the model ID and API key, and save. API keys are stored through the operating system credential manager using Python Keyring; they are not written into LOOP's JSON settings file. Provider API usage may incur charges.
 
-The desktop workspace includes:
+On Windows, double-click `LOOP-AI.exe` for the graphical workspace. `LOOP-AI-CLI.exe` retains command-line tools. For source installs, use `loop app`. The desktop workspace includes:
 - Chat UI with conversation context and provider selection.
 - Visible browser-agent task panel with a bounded planner/action budget.
 - Activity output and explicit task status.
