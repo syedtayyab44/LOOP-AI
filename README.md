@@ -32,7 +32,7 @@ See [the self-improvement guide](docs/SELF_IMPROVEMENT.md).
 
 ## Windows and Android
 
-The Windows CLI engine is packaged as a standalone executable in CI. The Android companion currently provides local device diagnostics (RAM, storage, battery, OS and architecture); secure pairing and remote engine controls are not implemented yet. See [platform architecture](docs/PLATFORMS.md).
+See [installation instructions](docs/INSTALL.md) for both platforms. The Windows CLI engine is packaged as a standalone executable in CI. The Android companion currently provides local device diagnostics (RAM, storage, battery, OS and architecture); secure pairing and remote engine controls are not implemented yet. See [platform architecture](docs/PLATFORMS.md).
 
 ## Safety boundaries
 
