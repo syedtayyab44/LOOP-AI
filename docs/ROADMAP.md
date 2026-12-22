@@ -38,20 +38,25 @@
 - [x] OpenAI-compatible model support for OpenAI API and DeepSeek
 - [x] Native Anthropic Messages API support for Claude
 - [x] Planner and browser safety unit tests; CI passes
-- [ ] Live Playwright end-to-end browser smoke test on Windows
+- [x] Live Playwright end-to-end browser smoke test in Linux CI (Windows-specific browser E2E still pending)
 - [x] Windows desktop chat workspace with OpenAI, DeepSeek and Claude API configuration (Windows GUI + CLI builds and smoke tests passed)
 - [x] Android provider-backed chat for OpenAI, DeepSeek and Claude with Android Keystore key encryption (Android debug APK build passed)
-- [ ] Broader Windows desktop UI automation and Android-to-Windows pairing
+- [ ] Full Windows desktop agent with screenshot/vision, safe action approvals and recovery
+- [ ] Authenticated Android-to-Windows pairing and Android task dispatch
+- [x] SQLite-backed browser task journal and cooperative cancellation checkpoints
+- [x] Optional local Ollama inference adapter (requires Ollama installed locally)
 
 ## Release 0.3: Measured improvement
 - [ ] Benchmark baselines and regression comparisons
 - [ ] Reproducible experiment records
 - [ ] Model/provider adapters and cost accounting
-- [ ] Retry budgets, cancellation, and crash recovery
+- [x] Cooperative cancellation for active browser tasks
+- [ ] End-to-end retry budgets and automatic crash recovery/resumption
 - [ ] Human-approved GitHub pull requests
 
 ## Release 1.0: Reliable agent operations
-- [ ] Durable task queue and resumable runs
+- [x] SQLite durable task journal and expired-lease recovery
+- [ ] Automatic queued-task dispatch and full resumable run state
 - [ ] Sandboxed execution with resource limits
 - [ ] Audit log and policy versioning
 - [ ] Observability dashboard and alerts
