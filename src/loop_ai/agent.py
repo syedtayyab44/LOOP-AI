@@ -4,7 +4,7 @@ import json
 from typing import Any
 
 from loop_ai.browser import BrowserSession
-from loop_ai.provider import ProviderError, request_agent_plan
+from loop_ai.provider import request_agent_plan
 
 
 SYSTEM = """You are LOOP, a cautious browser task agent operating a visible browser.
