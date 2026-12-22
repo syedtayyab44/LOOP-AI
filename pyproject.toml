@@ -16,6 +16,7 @@ dev = ["pytest>=8.0", "ruff>=0.6"]
 hardware = ["psutil>=6.0"]
 browser = ["playwright>=1.48"]
 agent = ["playwright>=1.48", "psutil>=6.0"]
+desktop = ["keyring>=25.0", "playwright>=1.48", "psutil>=6.0"]
 
 [project.scripts]
 loop = "loop_ai.cli:main"
