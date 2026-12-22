@@ -40,7 +40,8 @@
 - [x] Planner and browser safety unit tests; CI passes
 - [ ] Live Playwright end-to-end browser smoke test (CI run pending)
 - [x] Windows desktop chat workspace with OpenAI, DeepSeek and Claude API configuration (Windows GUI + CLI builds and smoke tests passed)
-- [x] Android provider-backed chat for OpenAI, DeepSeek and Claude with Android Keystore key encryption (Android debug APK build passed)
+- [x] Android provider-backed chat with Android Keystore key encryption (Android debug APK build passed)
+- [x] Android prompt-driven project manifest generation with path/size checks and ZIP export (build verification pending)
 - [ ] Full Windows desktop agent with screenshot/vision, safe action approvals and recovery
 - [ ] Authenticated Android-to-Windows pairing and Android task dispatch
 - [x] SQLite-backed browser task journal and cooperative cancellation checkpoints
