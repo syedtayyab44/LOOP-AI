@@ -30,7 +30,7 @@ Run `loop review` to save a written review, or `loop improve --iterations 1` to 
 
 See [the self-improvement guide](docs/SELF_IMPROVEMENT.md).
 
-## Windows and Android
+## Browser task agent\n\nInstall `python -m pip install -e ".[agent]"` and `python -m playwright install chromium`, configure ChatGPT/OpenAI-compatible, DeepSeek, or Claude credentials using environment variables, then run `loop agent --task "Open https://example.com and summarize it"`. See [browser agent setup and safety limits](docs/BROWSER_AGENT.md). This is bounded browser automation, not full desktop control.\n\n## Windows and Android
 
 See [installation instructions](docs/INSTALL.md) for both platforms. The Windows CLI engine is packaged as a standalone executable in CI. The Android companion currently provides local device diagnostics (RAM, storage, battery, OS and architecture); secure pairing and remote engine controls are not implemented yet. See [platform architecture](docs/PLATFORMS.md).
 
@@ -47,4 +47,4 @@ See [installation instructions](docs/INSTALL.md) for both platforms. The Windows
 
 Implemented: CLI diagnostics, hardware snapshot/profile hints, pytest/Ruff audit, JSON reports, optional model review, bounded diff proposals, static patch validation, disposable-worktree verification, Windows packaging workflow, and Android diagnostics app shell.
 
-Not yet implemented: authenticated Android-to-Windows pairing, real adaptive CPU/RAM/GPU throttling, AMD/Intel GPU discovery, local model inference, long-running task queue, benchmark history, signed production installers, and automatic pull-request creation.
+Not yet implemented: full Windows desktop/app control, authenticated Android-to-Windows pairing, real adaptive CPU/RAM/GPU throttling, AMD/Intel GPU discovery, local model inference, long-running task queue, benchmark history, signed production installers, and automatic pull-request creation.
