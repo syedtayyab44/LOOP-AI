@@ -5,7 +5,7 @@ import json
 import pytest
 
 from loop_ai.agent import AgentError, _parse_plan
-from loop_ai.browser import BLOCKED_ACTION_WORDS, BrowserSafetyError
+from loop_ai.browser import BLOCKED_ACTION_WORDS
 
 
 def test_plan_requires_json_object_and_action_list() -> None:
