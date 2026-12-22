@@ -1,13 +1,13 @@
 # LOOP AI ENGINE
 
-A safety-first, self-verifying software engineering agent. This first MVP audits a Python repository, runs test and lint checks, stores reports, and can request a review from an OpenAI-compatible model.
+A safety-first, self-verifying software engineering agent. LOOP audits Python repositories, records test and lint results, requests model reviews, and can generate bounded improvement proposals that are checked in an isolated Git worktree.
 
 ## Quick start (Python 3.11+)
 
 ```powershell
 py -3.11 -m venv .venv
 .venv\Scripts\Activate.ps1
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,hardware]"
 loop doctor
 loop hardware
 loop audit
@@ -16,20 +16,35 @@ loop run --iterations 2
 
 ## Hardware-aware diagnostics
 
-Run `loop hardware` to inspect the OS, CPU core count, available RAM and disk space, optional battery status, and NVIDIA GPU details when `nvidia-smi` is available. LOOP reports a conservative execution profile; this initial detector does not yet activate GPU inference or enumerate AMD/Intel GPUs.
+Run `loop hardware` to inspect the OS, CPU core count, available RAM and disk space, optional battery status, and NVIDIA GPU details when `nvidia-smi` is available. Install the `hardware` extra for battery monitoring through psutil. The current detector does not activate GPU inference or enumerate AMD/Intel GPUs; execution profiles are advisory, not active resource throttles.
 
-See [Windows and Android platform plan](docs/PLATFORMS.md). Windows is the primary full-engine target; Android starts as a companion with bounded local capabilities.
+## AI review and self-improvement
 
-## Optional AI review
-Set `LOOP_MODEL_BASE_URL`, `LOOP_MODEL_NAME`, and `LOOP_MODEL_API_KEY` as local environment variables (never commit secrets), then run `loop review`. The response is saved as a Markdown proposal, not executed or applied.
+Configure an OpenAI-compatible endpoint using local environment variables (never commit secrets):
 
-## Safety
-- Bounded cycles (1–5); no infinite self-execution.
-- Only fixed local checks run: pytest and Ruff.
-- Model output is untrusted text and is never executed.
-- No automatic edits, pushes, deployments, or credential access.
-- Human review and passing CI are required before merging.
+- `LOOP_MODEL_BASE_URL`
+- `LOOP_MODEL_NAME`
+- `LOOP_MODEL_API_KEY`
 
-## MVP status
-Implemented: diagnostics, hardware snapshot and profile hints, pytest/Ruff audit, JSON reports, bounded audit cycles, optional AI review, and GitHub Actions CI.
-Planned: isolated Git worktrees, patch proposals with diffs, benchmark tracking, and human-approved pull requests.
+Run `loop review` to save a written review, or `loop improve --iterations 1` to ask the model for a small unified diff. The improvement loop requires a clean Git working tree, validates the patch, tests it in a disposable Git worktree, and saves a verified proposal under `.loop/proposals/`. It does not change the original source tree, commit, push, deploy, or merge. Up to three attempts are allowed per run.
+
+See [the self-improvement guide](docs/SELF_IMPROVEMENT.md).
+
+## Windows and Android
+
+The Windows CLI engine is packaged as a standalone executable in CI. The Android companion currently provides local device diagnostics (RAM, storage, battery, OS and architecture); secure pairing and remote engine controls are not implemented yet. See [platform architecture](docs/PLATFORMS.md).
+
+## Safety boundaries
+
+- Bounded audit cycles and bounded improvement attempts; no infinite self-execution.
+- Model output is untrusted text, never executed as shell commands.
+- Unified diffs are size/file/path checked; environment files, credentials, symlinks, workflows and core safety policy are protected.
+- Proposed changes are tested in a disposable worktree and exported for human review.
+- No automatic edits to the original checkout, pushes, deployments, or merges.
+- Passing tests are evidence, not proof of correctness or security.
+
+## Current scope
+
+Implemented: CLI diagnostics, hardware snapshot/profile hints, pytest/Ruff audit, JSON reports, optional model review, bounded diff proposals, static patch validation, disposable-worktree verification, Windows packaging workflow, and Android diagnostics app shell.
+
+Not yet implemented: authenticated Android-to-Windows pairing, real adaptive CPU/RAM/GPU throttling, AMD/Intel GPU discovery, local model inference, long-running task queue, benchmark history, signed production installers, and automatic pull-request creation.
