@@ -517,6 +517,19 @@ class MainActivity : Activity() {
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
         }
+        providerSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+            override fun onItemSelected(
+                parent: android.widget.AdapterView<*>?,
+                view: View?,
+                position: Int,
+                id: Long
+            ) {
+                val provider = providers[position]
+                modelInput.setText(prefs.getString("model_$provider", defaultModel(provider)))
+                endpointInput.setText(prefs.getString("endpoint_$provider", ""))
+            }
+        }
         form.addView(label("Custom API base URL (optional)", 12f, muted, true))
         form.addView(endpointInput)
         val keyInput = EditText(this).apply {
