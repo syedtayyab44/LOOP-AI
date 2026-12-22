@@ -108,7 +108,7 @@ class TaskQueue:
 
     def fail(self, task_id: str, error: str) -> None:
         with self._connect() as db:
-            db.execute("UPDATE tasks SET status='failed', error=?, updated=?, lease_until=NULL WHERE id=? AND status IN ('running','cancel_requested')",
+            db.execute("UPDATE tasks SET status=CASE WHEN status='cancel_requested' THEN 'cancelled' ELSE 'failed' END, error=?, updated=?, lease_until=NULL WHERE id=? AND status IN ('running','cancel_requested')",
                        (error[:2000], time.time(), task_id))
 
     def get(self, task_id: str) -> dict[str, Any] | None:
