@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import ast
 import json
-import re
 import tomllib
 from pathlib import Path, PurePosixPath
 
@@ -91,11 +90,10 @@ def build_project(prompt: str, output: Path, env: dict[str, str] | None = None) 
     if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 8_000:
         raise ProjectBuildError("Project prompt must contain 1-8000 characters.")
     target = output.expanduser().resolve()
-    if target.exists():
-        if not target.is_dir() or any(target.iterdir()):
-            raise ProjectBuildError(
-                "Output directory must be new or empty; existing files are never overwritten."
-            )
+    if target.exists() and (not target.is_dir() or any(target.iterdir())):
+        raise ProjectBuildError(
+            "Output directory must be new or empty; existing files are never overwritten."
+        )
     try:
         raw = request_project_spec(prompt, env=env)
         payload = json.loads(raw)
