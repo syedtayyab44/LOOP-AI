@@ -49,3 +49,25 @@ See [installation instructions](docs/INSTALL.md) for both platforms. The Windows
 Implemented: CLI diagnostics, hardware snapshot/profile hints, pytest/Ruff audit, JSON reports, optional model review, bounded diff proposals, static patch validation, disposable-worktree verification, Windows packaging workflow, and Android diagnostics app shell.
 
 Not yet implemented: full Windows desktop/app control, authenticated Android-to-Windows pairing, real adaptive CPU/RAM/GPU throttling, AMD/Intel GPU discovery, local model inference, long-running task queue, benchmark history, signed production installers, and automatic pull-request creation.
+
+
+## Desktop AI workspace
+
+Install the desktop dependencies and launch the graphical workspace:
+
+\`\`\`powershell
+python -m pip install -e ".[desktop]"
+loop app
+\`\`\`
+
+Open **Settings / API key**, choose OpenAI, DeepSeek, or Claude, enter the model ID and API key, and save. API keys are stored through the operating system credential manager using Python Keyring; they are not written into LOOP's JSON settings file. Provider API usage may incur charges.
+
+The desktop workspace includes:
+- Chat UI with conversation context and provider selection.
+- Visible browser-agent task panel with a bounded planner/action budget.
+- Activity output and explicit task status.
+- A visible browser session that prefers installed Microsoft Edge or Chrome.
+
+The browser agent is not unrestricted Windows desktop control. It cannot handle passwords, payment data, OTPs, submit forms, make purchases, transfer funds, delete data, or publish content. Local/private network destinations are blocked. Browser automation requires an installed Edge/Chrome browser or a Playwright Chromium installation.
+
+The Android application is currently a native chat-interface preview; provider setup, chat networking, Android-to-Windows pairing, and full cross-device task control are not yet implemented. Desktop tasks run only after the user starts them. Self-improvement remains a proposal-and-verification workflow; it does not self-merge or self-deploy.
