@@ -188,6 +188,11 @@ class LoopDesktop:
         ttk.Label(frame, text="Provider").pack(anchor="w")
         ttk.Combobox(frame, textvariable=provider, values=list(PROVIDERS), state="readonly").pack(fill="x", pady=(4, 12))
         model = tk.StringVar(value=self.config.get("model", PROVIDERS[provider.get()][2]))
+
+        def choose_default_model(*_args) -> None:
+            model.set(PROVIDERS[provider.get()][2])
+
+        provider.trace_add("write", choose_default_model)
         ttk.Label(frame, text="Model ID").pack(anchor="w")
         ttk.Entry(frame, textvariable=model).pack(fill="x", pady=(4, 12))
         key = tk.StringVar()
