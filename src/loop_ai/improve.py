@@ -166,7 +166,7 @@ def run_improvement(project: Path, iterations: int = 1) -> dict:
     report_path = proposal_dir / f"loop-proposal-{stamp}.json"
     patch_path.write_text(final_diff, encoding="utf-8")
     report = {
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.datetime.now(datetime.UTC).isoformat(),
         "base_commit": base_sha,
         "iterations_requested": iterations,
         "iterations": iteration_results,
