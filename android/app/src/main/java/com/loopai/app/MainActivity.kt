@@ -50,6 +50,7 @@ class MainActivity : Activity() {
     private lateinit var sendButton: TextView
     private var selectedModel = "DeepSeek"
     private var messageCount = 0
+    private var requestInProgress = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,6 +59,11 @@ class MainActivity : Activity() {
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         selectedModel = prefs.getString("provider", "DeepSeek") ?: "DeepSeek"
         buildWorkspace()
+        statusLabel.text = if (readApiKey(selectedModel).isNullOrBlank()) {
+            "  Ready · Add your provider API key"
+        } else {
+            "  $selectedModel · API key ready"
+        }
     }
 
     override fun onDestroy() {
@@ -222,7 +228,7 @@ class MainActivity : Activity() {
 
     private fun sendMessage() {
         val value = composer.text.toString().trim()
-        if (value.isEmpty()) return
+        if (value.isEmpty() || requestInProgress) return
         if (readApiKey(selectedModel).isNullOrBlank()) {
             Toast.makeText(this, "Add an API key in Settings first.", Toast.LENGTH_LONG).show()
             showSettingsInfo()
@@ -235,6 +241,7 @@ class MainActivity : Activity() {
         composer.setText("")
         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         imm.hideSoftInputFromWindow(composer.windowToken, 0)
+        requestInProgress = true
         sendButton.isEnabled = false
         statusLabel.text = "  $selectedModel · Thinking..."
         val historySnapshot = conversation.map { JSONObject(it.toString()) }
@@ -245,12 +252,14 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     addBubble(reply, false)
                     statusLabel.text = "  $selectedModel · Connected"
+                    requestInProgress = false
                     sendButton.isEnabled = true
                 }
             } catch (error: Exception) {
                 runOnUiThread {
                     addBubble("Request failed: " + (error.message ?: "Unknown provider error"), false)
                     statusLabel.text = "  Provider request failed · Check settings/network"
+                    requestInProgress = false
                     sendButton.isEnabled = true
                 }
             }
