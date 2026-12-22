@@ -246,7 +246,7 @@ class LoopDesktop:
             env = self._credentials()
             reply = request_chat(self.history[-24:], env=env)
             self.events.put(("chat_ok", reply))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             self.events.put(("error", str(exc)))
 
     def _run_agent(self) -> None:
