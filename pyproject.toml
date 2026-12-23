@@ -17,7 +17,7 @@ hardware = ["psutil>=6.0"]
 browser = ["playwright>=1.48"]
 desktop-control = ["pyautogui>=0.9.54"]
 agent = ["playwright>=1.48", "psutil>=6.0"]
-desktop = ["keyring>=25.0", "playwright>=1.48", "psutil>=6.0", "pyautogui>=0.9.54"]
+desktop = ["keyring>=25.0", "playwright>=1.48", "psutil>=6.0", "pyautogui>=0.9.54", "SpeechRecognition>=3.10", "PyAudio>=0.2.14", "pyttsx3>=2.90"]
 
 [project.scripts]
 loop = "loop_ai.cli:main"
