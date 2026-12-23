@@ -66,6 +66,6 @@ def detect_languages(root: str | Path) -> list[LanguageProfile]:
         if profile:
             found[profile.name] = profile
     for profile in PROFILES:
-        if any(base.glob(manifest) for manifest in profile.manifests):
+        if any(next(base.glob(manifest), None) is not None for manifest in profile.manifests):
             found[profile.name] = profile
     return [profile for profile in PROFILES if profile.name in found]
