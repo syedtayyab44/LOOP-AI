@@ -8,30 +8,108 @@ pub struct Language {
 }
 
 pub const LANGUAGES: &[Language] = &[
-    Language { name: "Rust", extensions: &["rs"], manifests: &["Cargo.toml"] },
-    Language { name: "Python", extensions: &["py", "pyi"], manifests: &["pyproject.toml", "requirements.txt"] },
-    Language { name: "JavaScript", extensions: &["js", "mjs", "cjs", "jsx"], manifests: &["package.json"] },
-    Language { name: "TypeScript", extensions: &["ts", "tsx", "mts", "cts"], manifests: &["tsconfig.json"] },
-    Language { name: "Go", extensions: &["go"], manifests: &["go.mod"] },
-    Language { name: "Java", extensions: &["java"], manifests: &["pom.xml", "build.gradle"] },
-    Language { name: "Kotlin", extensions: &["kt", "kts"], manifests: &["build.gradle.kts"] },
-    Language { name: "C", extensions: &["c", "h"], manifests: &["CMakeLists.txt", "Makefile"] },
-    Language { name: "C++", extensions: &["cc", "cpp", "cxx", "hpp"], manifests: &["CMakeLists.txt"] },
-    Language { name: "C#", extensions: &["cs"], manifests: &[] },
-    Language { name: "PHP", extensions: &["php"], manifests: &["composer.json"] },
-    Language { name: "Ruby", extensions: &["rb"], manifests: &["Gemfile"] },
-    Language { name: "Swift", extensions: &["swift"], manifests: &["Package.swift"] },
-    Language { name: "Dart", extensions: &["dart"], manifests: &["pubspec.yaml"] },
-    Language { name: "Shell", extensions: &["sh", "bash", "zsh"], manifests: &[] },
-    Language { name: "PowerShell", extensions: &["ps1", "psm1", "psd1"], manifests: &[] },
-    Language { name: "SQL", extensions: &["sql"], manifests: &[] },
-    Language { name: "HTML", extensions: &["html", "htm"], manifests: &[] },
-    Language { name: "CSS", extensions: &["css", "scss", "sass", "less"], manifests: &[] },
+    Language {
+        name: "Rust",
+        extensions: &["rs"],
+        manifests: &["Cargo.toml"],
+    },
+    Language {
+        name: "Python",
+        extensions: &["py", "pyi"],
+        manifests: &["pyproject.toml", "requirements.txt"],
+    },
+    Language {
+        name: "JavaScript",
+        extensions: &["js", "mjs", "cjs", "jsx"],
+        manifests: &["package.json"],
+    },
+    Language {
+        name: "TypeScript",
+        extensions: &["ts", "tsx", "mts", "cts"],
+        manifests: &["tsconfig.json"],
+    },
+    Language {
+        name: "Go",
+        extensions: &["go"],
+        manifests: &["go.mod"],
+    },
+    Language {
+        name: "Java",
+        extensions: &["java"],
+        manifests: &["pom.xml", "build.gradle"],
+    },
+    Language {
+        name: "Kotlin",
+        extensions: &["kt", "kts"],
+        manifests: &["build.gradle.kts"],
+    },
+    Language {
+        name: "C",
+        extensions: &["c", "h"],
+        manifests: &["CMakeLists.txt", "Makefile"],
+    },
+    Language {
+        name: "C++",
+        extensions: &["cc", "cpp", "cxx", "hpp"],
+        manifests: &["CMakeLists.txt"],
+    },
+    Language {
+        name: "C#",
+        extensions: &["cs"],
+        manifests: &[],
+    },
+    Language {
+        name: "PHP",
+        extensions: &["php"],
+        manifests: &["composer.json"],
+    },
+    Language {
+        name: "Ruby",
+        extensions: &["rb"],
+        manifests: &["Gemfile"],
+    },
+    Language {
+        name: "Swift",
+        extensions: &["swift"],
+        manifests: &["Package.swift"],
+    },
+    Language {
+        name: "Dart",
+        extensions: &["dart"],
+        manifests: &["pubspec.yaml"],
+    },
+    Language {
+        name: "Shell",
+        extensions: &["sh", "bash", "zsh"],
+        manifests: &[],
+    },
+    Language {
+        name: "PowerShell",
+        extensions: &["ps1", "psm1", "psd1"],
+        manifests: &[],
+    },
+    Language {
+        name: "SQL",
+        extensions: &["sql"],
+        manifests: &[],
+    },
+    Language {
+        name: "HTML",
+        extensions: &["html", "htm"],
+        manifests: &[],
+    },
+    Language {
+        name: "CSS",
+        extensions: &["css", "scss", "sass", "less"],
+        manifests: &[],
+    },
 ];
 
 pub fn language_for_extension(extension: &str) -> Option<&'static Language> {
     let normalized = extension.trim_start_matches('.').to_ascii_lowercase();
-    LANGUAGES.iter().find(|language| language.extensions.contains(&normalized.as_str()))
+    LANGUAGES
+        .iter()
+        .find(|language| language.extensions.contains(&normalized.as_str()))
 }
 
 pub fn language_for_filename(filename: &str) -> Option<&'static Language> {
@@ -57,8 +135,13 @@ mod tests {
 
     #[test]
     fn supports_native_and_scripting_languages() {
-        for extension in ["c", "cpp", "go", "java", "kt", "php", "rb", "swift", "dart", "ps1", "sql"] {
-            assert!(language_for_extension(extension).is_some(), "{extension}");
+        for extension in [
+            "c", "cpp", "go", "java", "kt", "php", "rb", "swift", "dart", "ps1", "sql",
+        ] {
+            assert!(
+                language_for_extension(extension).is_some(),
+                "{extension}"
+            );
         }
     }
 }
