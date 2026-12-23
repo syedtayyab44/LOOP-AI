@@ -85,3 +85,16 @@ On Windows, double-click `LOOP-AI.exe` for the graphical workspace. `LOOP-AI-CLI
 The browser agent is not unrestricted Windows desktop control. It cannot handle passwords, payment data, OTPs, submit forms, make purchases, transfer funds, delete data, or publish content. Local/private network destinations are blocked. Browser automation requires an installed Edge/Chrome browser or a Playwright Chromium installation.
 
 The Android application supports native chat with OpenAI, DeepSeek and Claude. API keys are encrypted with Android Keystore. Android-to-Windows pairing and cross-device task control are not yet implemented. Desktop browser tasks are journaled in SQLite and can be cancelled at safe checkpoints; queue recovery requeues expired leases but does not yet automatically resume all work after restart. Local Ollama inference is available on Windows when Ollama is installed and running locally. Self-improvement remains a proposal-and-verification workflow; it does not self-merge or self-deploy.
+
+
+## Polyglot language engine
+
+LOOP includes a language catalog for Rust, Python, JavaScript, TypeScript, Go, Java,
+Kotlin, C, C++, C#, PHP, Ruby, Swift, Dart, Shell, PowerShell, SQL, HTML and CSS.
+The catalog detects source types from file extensions and common manifests without
+running project code. A dependency-free Rust workspace crate provides the systems
+language-detection core; Python exposes the project-tree detection API.
+
+Language-specific formatters, linters, runtimes and test tools are recorded as
+metadata. Execution remains a separate, approval-gated step and must use an
+isolated workspace. See [polyglot language support](docs/LANGUAGE_SUPPORT.md).
