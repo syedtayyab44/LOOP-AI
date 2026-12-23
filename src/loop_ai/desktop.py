@@ -115,7 +115,7 @@ class LoopDesktop:
         self.model_pick = ttk.Combobox(header, textvariable=self.model_var, values=list(PROVIDERS), state="readonly", width=14)
         self.model_pick.pack(side="right")
         self.model_pick.bind("<<ComboboxSelected>>", self._provider_changed)
-        self.status = ttk.Label(main, text="Ready • Configure an API key to begin", style="Muted.TLabel")
+        self.status = ttk.Label(main, text=self._provider_status(self.model_var.get()), style="Muted.TLabel")
         self.status.pack(anchor="w", pady=(0, 10))
 
         self.pages = ttk.Frame(main)
@@ -236,7 +236,20 @@ class LoopDesktop:
         api_name, base_url, model = PROVIDERS[provider]
         self.config.update(provider=provider, api_provider=api_name, base_url=base_url, model=model)
         _save_config(self.config)
-        self.status.configure(text=f"{provider} selected • add/check API key in Settings")
+        self.status.configure(text=self._provider_status(provider))
+
+    def _provider_status(self, name: str) -> str:
+        api_provider, _base_url, _model = PROVIDERS[name]
+        if api_provider == "ollama":
+            return "Local Ollama selected • connection is checked when you send a message"
+        try:
+            import keyring
+            saved = bool(keyring.get_password("loop-ai-engine", name))
+        except Exception:  # noqa: BLE001
+            return f"{name} selected • secure credential storage unavailable"
+        if saved:
+            return f"{name} API key found in OS credential manager • provider not yet live-tested"
+        return f"{name} API key not found on this Windows account • open Settings / API key"
 
     def _settings(self) -> None:
         try:
@@ -267,6 +280,18 @@ class LoopDesktop:
         key = tk.StringVar()
         ttk.Label(frame, text="API key (stored in Windows Credential Manager / OS keyring)").pack(anchor="w")
         ttk.Entry(frame, textvariable=key, show="•").pack(fill="x", pady=(4, 8))
+        saved_status = ttk.Label(
+            frame,
+            text=self._provider_status(provider.get()),
+            style="Muted.TLabel",
+            wraplength=460,
+        )
+        saved_status.pack(anchor="w", pady=(0, 8))
+
+        def refresh_saved_status(*_args) -> None:
+            saved_status.configure(text=self._provider_status(provider.get()))
+
+        provider.trace_add("write", refresh_saved_status)
         ttk.Label(frame, text="Keys are not written to LOOP settings files. API usage may incur provider charges.", style="Muted.TLabel", wraplength=460).pack(anchor="w", pady=(0, 16))
 
         def save() -> None:
@@ -285,7 +310,7 @@ class LoopDesktop:
             self.config.update(provider=name, api_provider=api_provider, base_url=base_url, model=model.get().strip() or default_model)
             _save_config(self.config)
             self.model_var.set(name)
-            self.status.configure(text=f"{name} configured • API key stored in OS credential manager")
+            self.status.configure(text=self._provider_status(name))
             dialog.destroy()
 
         ttk.Button(frame, text="Save securely", style="Accent.TButton", command=save).pack(anchor="e")
