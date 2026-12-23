@@ -2,6 +2,13 @@ package com.loopai.app
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.Manifest
+import android.content.pm.PackageManager
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -55,6 +62,11 @@ class MainActivity : Activity() {
     private var selectedModel = "DeepSeek"
     private var messageCount = 0
     private var requestInProgress = false
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var textToSpeech: TextToSpeech? = null
+    private var speechReady = false
+    private var speakReplies = false
+    private val audioPermissionRequest = 8421
     private var pendingProjectZip: ByteArray? = null
     private val createProjectZipRequest = 7314
 
@@ -64,6 +76,8 @@ class MainActivity : Activity() {
         window.navigationBarColor = bg
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         selectedModel = prefs.getString("provider", "DeepSeek") ?: "DeepSeek"
+        speakReplies = prefs.getBoolean("voice_replies", false)
+        initializeVoice()
         buildWorkspace()
         statusLabel.text = if (readApiKeys(selectedModel).isEmpty()) {
             "  Ready · Add your provider API key"
@@ -73,8 +87,84 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        speechRecognizer?.destroy()
+        textToSpeech?.stop()
+        textToSpeech?.shutdown()
         executor.shutdownNow()
         super.onDestroy()
+    }
+
+    private fun initializeVoice() {
+        textToSpeech = TextToSpeech(this) { result ->
+            speechReady = result == TextToSpeech.SUCCESS
+            if (speechReady) textToSpeech?.language = Locale.getDefault()
+        }
+    }
+
+    private fun toggleVoiceInput() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            Toast.makeText(this, "Speech recognition is unavailable on this device.", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), audioPermissionRequest)
+            return
+        }
+        startVoiceRecognition()
+    }
+
+    private fun startVoiceRecognition() {
+        speechRecognizer?.destroy()
+        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).also { recognizer ->
+            recognizer.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) { statusLabel.text = "  Listening · Speak now" }
+                override fun onBeginningOfSpeech() { statusLabel.text = "  Listening..." }
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() { statusLabel.text = "  Processing voice input..." }
+                override fun onError(error: Int) {
+                    statusLabel.text = "  Voice input stopped · Try again"
+                    Toast.makeText(this@MainActivity, "Could not recognize speech (code $error).", Toast.LENGTH_SHORT).show()
+                }
+                override fun onResults(results: Bundle?) {
+                    val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                    if (spoken.isNotBlank()) {
+                        composer.setText(spoken)
+                        composer.setSelection(composer.text.length)
+                        statusLabel.text = "  Voice input ready · Review and send"
+                    } else statusLabel.text = "  No speech detected"
+                }
+                override fun onPartialResults(partialResults: Bundle?) {}
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to LOOP AI")
+            }
+            recognizer.startListening(intent)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == audioPermissionRequest) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) startVoiceRecognition()
+            else Toast.makeText(this, "Microphone permission is needed for voice input.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun toggleSpokenReplies(button: TextView) {
+        speakReplies = !speakReplies
+        prefs.edit().putBoolean("voice_replies", speakReplies).apply()
+        button.text = if (speakReplies) "🔊" else "🔈"
+        Toast.makeText(this, if (speakReplies) "Spoken replies enabled" else "Spoken replies disabled", Toast.LENGTH_SHORT).show()
+        if (!speakReplies) textToSpeech?.stop()
+    }
+
+    private fun speakReply(value: String) {
+        if (speakReplies && speechReady) textToSpeech?.speak(value.take(3500), TextToSpeech.QUEUE_FLUSH, null, "loop-reply")
     }
 
     private fun buildWorkspace() {
@@ -169,6 +259,8 @@ class MainActivity : Activity() {
             Toast.makeText(this, "File attachments are not available yet.", Toast.LENGTH_SHORT).show()
         })
         controls.addView(smallControl("⚙") { showSettingsInfo() })
+        controls.addView(smallControl("🎙") { toggleVoiceInput() })
+        controls.addView(smallControl(if (speakReplies) "🔊" else "🔈") { toggleSpokenReplies(it) })
         controls.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         controls.addView(label("Enter to send", 10f, muted, false).apply {
             setPadding(0, 0, dp(10), 0)
@@ -257,6 +349,7 @@ class MainActivity : Activity() {
                 conversation.add(JSONObject().put("role", "assistant").put("content", reply))
                 runOnUiThread {
                     addBubble(reply, false)
+                    speakReply(reply)
                     statusLabel.text = "  $selectedModel · Connected"
                     requestInProgress = false
                     sendButton.isEnabled = true
@@ -850,11 +943,11 @@ Rules: provide 1 to 40 text files; each file at most 128000 UTF-8 bytes; total a
         scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
     }
 
-    private fun smallControl(symbol: String, action: () -> Unit): TextView =
+    private fun smallControl(symbol: String, action: (TextView) -> Unit): TextView =
         label(symbol, 19f, muted, true).apply {
             gravity = Gravity.CENTER
             setPadding(dp(9), dp(5), dp(9), dp(5))
-            setOnClickListener { action() }
+            setOnClickListener { action(this) }
         }
 
     private fun label(value: String, size: Float, color: Int, bold: Boolean): TextView =

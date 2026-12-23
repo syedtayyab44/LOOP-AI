@@ -78,10 +78,11 @@ Open **Settings / API key**, choose OpenAI, DeepSeek, or Claude, enter the model
 
 On Windows, double-click `LOOP-AI.exe` for the graphical workspace. `LOOP-AI-CLI.exe` retains command-line tools. For source installs, use `loop app`. The desktop workspace includes:
 - Chat UI with conversation context and provider selection.
+- Voice input through a click-to-record microphone action (audio is sent to Google Web Speech recognition for transcription); spoken replies use the local Windows speech engine and can be toggled off.
 - Visible browser-agent task panel with a bounded planner/action budget.
 - Activity output and explicit task status.
 - A visible browser session that prefers installed Microsoft Edge or Chrome.
 
 The browser agent is not unrestricted Windows desktop control. It cannot handle passwords, payment data, OTPs, submit forms, make purchases, transfer funds, delete data, or publish content. Local/private network destinations are blocked. Browser automation requires an installed Edge/Chrome browser or a Playwright Chromium installation.
 
-The Android application supports native chat with OpenAI, DeepSeek and Claude. API keys are encrypted with Android Keystore. Android-to-Windows pairing and cross-device task control are not yet implemented. Desktop browser tasks are journaled in SQLite and can be cancelled at safe checkpoints; queue recovery requeues expired leases but does not yet automatically resume all work after restart. Local Ollama inference is available on Windows when Ollama is installed and running locally. Self-improvement remains a proposal-and-verification workflow; it does not self-merge or self-deploy.
+The Android application supports native chat with OpenAI, DeepSeek and Claude. Android Voice Mode adds push-to-talk speech recognition through the device speech service and optional spoken replies through Android TextToSpeech; microphone permission is requested only when voice input is first used. API keys are encrypted with Android Keystore. Android-to-Windows pairing and cross-device task control are not yet implemented. Desktop browser tasks are journaled in SQLite and can be cancelled at safe checkpoints; queue recovery requeues expired leases but does not yet automatically resume all work after restart. Local Ollama inference is available on Windows when Ollama is installed and running locally. Self-improvement remains a proposal-and-verification workflow; it does not self-merge or self-deploy.

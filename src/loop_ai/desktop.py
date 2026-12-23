@@ -62,6 +62,7 @@ class LoopDesktop:
         self.events: queue.Queue = queue.Queue()
         self.history: list[dict[str, str]] = []
         self.busy = False
+        self.speak_replies = bool(self.config.get("voice_replies", False))
         self.cancel_event: threading.Event | None = None
         self.active_task_id: str | None = None
         self.task_queue = TaskQueue(_config_dir() / "tasks.sqlite3")
@@ -149,7 +150,10 @@ class LoopDesktop:
         self.chat_input = tk.Text(bar, height=3, bg=PANEL, fg=TEXT, insertbackground=TEXT, wrap="word", relief="flat", padx=12, pady=10, font=("Segoe UI", 11))
         self.chat_input.pack(side="left", fill="x", expand=True, padx=(0, 10))
         self.chat_input.bind("<Control-Return>", lambda _e: self._send_chat())
-        ttk.Button(bar, text="Send  ↑", style="Accent.TButton", command=self._send_chat).pack(side="right", anchor="s")
+        ttk.Button(bar, text="🎙 Voice input", command=self._voice_input).pack(side="right", padx=(0, 8), anchor="s")
+        self.voice_reply_button = ttk.Button(bar, text=("🔊 Voice on" if self.speak_replies else "🔈 Voice off"), command=self._toggle_voice_replies)
+        self.voice_reply_button.pack(side="right", padx=(0, 8), anchor="s")
+        ttk.Button(bar, text="Send  ↑", style="Accent.TButton", command=self._send_chat).pack(side="right", padx=(0, 8), anchor="s")
 
     def _build_agent(self) -> None:
         ttk.Label(self.agent_page, text="Give LOOP a browser task", style="Title.TLabel").pack(anchor="w", pady=(12, 8))
@@ -338,6 +342,49 @@ class LoopDesktop:
             "LOOP_MODEL_API_KEY": api_key,
         }
 
+    def _voice_input(self) -> None:
+        if self.busy:
+            return
+        self.status.configure(text="Listening setup • microphone is activated only after clicking Voice input")
+        self._start_worker("voice input", self._voice_worker)
+
+    def _voice_worker(self) -> None:
+        try:
+            import speech_recognition as sr
+            recognizer = sr.Recognizer()
+            with sr.Microphone() as source:
+                self.events.put(("voice_status", "Listening • speak now"))
+                recognizer.adjust_for_ambient_noise(source, duration=0.4)
+                audio = recognizer.listen(source, timeout=8, phrase_time_limit=45)
+            # Explicitly user-triggered recognition; Google Web Speech endpoint processes the audio.
+            transcript = recognizer.recognize_google(audio)
+            self.events.put(("voice_input_ok", transcript))
+        except ImportError:
+            self.events.put(("error", "Voice input needs SpeechRecognition and PyAudio. Reinstall the latest LOOP AI desktop build."))
+        except Exception as exc:  # noqa: BLE001
+            self.events.put(("error", f"Voice input failed: {exc}"))
+
+    def _toggle_voice_replies(self) -> None:
+        self.speak_replies = not self.speak_replies
+        self.config["voice_replies"] = self.speak_replies
+        _save_config(self.config)
+        self.voice_reply_button.configure(text=("🔊 Voice on" if self.speak_replies else "🔈 Voice off"))
+        self.status.configure(text=("Spoken replies enabled • Windows local speech" if self.speak_replies else "Spoken replies disabled"))
+
+    def _speak_reply(self, content: str) -> None:
+        if not self.speak_replies:
+            return
+        def speak() -> None:
+            try:
+                import pyttsx3
+                engine = pyttsx3.init()
+                engine.say(content[:3500])
+                engine.runAndWait()
+                engine.stop()
+            except Exception as exc:  # noqa: BLE001
+                self.events.put(("voice_status", f"Speech output unavailable: {exc}"))
+        threading.Thread(target=speak, daemon=True).start()
+
     def _send_chat(self) -> None:
         prompt = self.chat_input.get("1.0", "end").strip()
         if not prompt or self.busy:
@@ -396,11 +443,19 @@ class LoopDesktop:
         try:
             while True:
                 kind, payload = self.events.get_nowait()
-                self.busy = False
+                if kind != "voice_status":
+                    self.busy = False
                 if kind == "chat_ok":
                     self.history.append({"role": "assistant", "content": payload})
                     self._append_chat("LOOP", payload, "loop")
+                    self._speak_reply(payload)
                     self.status.configure(text="Response received • Ready")
+                elif kind == "voice_input_ok":
+                    self.chat_input.insert("end", payload)
+                    self.chat_input.focus_set()
+                    self.status.configure(text="Voice transcript ready • review it and press Send")
+                elif kind == "voice_status":
+                    self.status.configure(text=payload)
                 elif kind == "agent_ok":
                     rendered = json.dumps(payload, indent=2, ensure_ascii=False)
                     self._write(self.agent_output, rendered + "\n")
