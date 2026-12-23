@@ -245,7 +245,7 @@ class LoopDesktop:
         try:
             import keyring
             saved = bool(keyring.get_password("loop-ai-engine", name))
-        except Exception:
+        except Exception:  # noqa: BLE001
             return f"{name} selected • secure credential storage unavailable"
         if saved:
             return f"{name} API key found in OS credential manager • provider not yet live-tested"
