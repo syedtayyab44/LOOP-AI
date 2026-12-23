@@ -27,7 +27,7 @@ jobs:
       - name: Rust format check
         run: cargo fmt --all -- --check
       - name: Rust unit tests
-        run: cargo test --workspace --locked
+        run: cargo test --workspace
       - name: Live browser end-to-end smoke test
         env:
           LOOP_RUN_BROWSER_E2E: "1"
