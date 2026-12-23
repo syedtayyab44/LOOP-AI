@@ -124,7 +124,10 @@ mod tests {
     #[test]
     fn detects_rust_and_typescript() {
         assert_eq!(language_for_filename("main.rs").unwrap().name, "Rust");
-        assert_eq!(language_for_filename("view.TSX").unwrap().name, "TypeScript");
+        assert_eq!(
+            language_for_filename("view.TSX").unwrap().name,
+            "TypeScript"
+        );
     }
 
     #[test]
@@ -138,10 +141,7 @@ mod tests {
         for extension in [
             "c", "cpp", "go", "java", "kt", "php", "rb", "swift", "dart", "ps1", "sql",
         ] {
-            assert!(
-                language_for_extension(extension).is_some(),
-                "{extension}"
-            );
+            assert!(language_for_extension(extension).is_some(), "{extension}");
         }
     }
 }
