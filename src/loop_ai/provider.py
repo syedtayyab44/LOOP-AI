@@ -91,6 +91,32 @@ def _chat_completion(
         if not isinstance(content, str) or not content.strip():
             raise ValueError("The model returned an empty response.")
         return content.strip()
+    except urllib.error.HTTPError as exc:
+        raw_detail = exc.read().decode("utf-8", errors="replace")
+        detail = ""
+        try:
+            error_payload = json.loads(raw_detail)
+            error_value = error_payload.get("error", error_payload)
+            if isinstance(error_value, dict):
+                detail = str(
+                    error_value.get("message")
+                    or error_value.get("detail")
+                    or error_value.get("code")
+                    or ""
+                )
+            elif isinstance(error_value, str):
+                detail = error_value
+        except (json.JSONDecodeError, TypeError, AttributeError):
+            detail = ""
+        if not detail:
+            detail = {
+                401: "API key rejected or missing",
+                402: "billing or API credits required",
+                403: "provider denied access to this model or project",
+                404: "model or endpoint not found",
+                429: "rate limit or quota reached",
+            }.get(exc.code, "provider returned an HTTP error")
+        raise ProviderError(f"{provider} request failed (HTTP {exc.code}): {detail}") from exc
     except (urllib.error.URLError, KeyError, IndexError, TypeError, ValueError) as exc:
         raise ProviderError(f"Model request failed: {exc}") from exc
 
