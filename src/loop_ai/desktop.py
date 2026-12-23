@@ -418,7 +418,8 @@ class LoopDesktop:
         try:
             while True:
                 kind, payload = self.events.get_nowait()
-                self.busy = False
+                if kind != "voice_status":
+                    self.busy = False
                 if kind == "chat_ok":
                     self.history.append({"role": "assistant", "content": payload})
                     self._append_chat("LOOP", payload, "loop")
