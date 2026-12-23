@@ -1,0 +1,10 @@
+[package]
+name = "loop-language-core"
+version = "0.1.0"
+edition = "2021"
+description = "Polyglot language detection primitives for LOOP AI"
+license = "Apache-2.0"
+
+[lib]
+name = "loop_language_core"
+path = "src/lib.rs"
