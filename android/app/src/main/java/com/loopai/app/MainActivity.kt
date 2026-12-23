@@ -3,6 +3,7 @@ package com.loopai.app
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -26,6 +27,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.KeyStore
 import java.util.concurrent.Executors
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -51,6 +55,8 @@ class MainActivity : Activity() {
     private var selectedModel = "DeepSeek"
     private var messageCount = 0
     private var requestInProgress = false
+    private var pendingProjectZip: ByteArray? = null
+    private val createProjectZipRequest = 7314
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -452,7 +458,7 @@ class MainActivity : Activity() {
     }
 
     private fun showWorkspaceMenu() {
-        val options = arrayOf("＋  New chat", "◷  Recent chats", "⚙  Settings", "ⓘ  About LOOP AI")
+        val options = arrayOf("＋  New chat", "▣  Build project (ZIP)", "◷  Recent chats", "⚙  Settings", "ⓘ  About LOOP AI")
         AlertDialog.Builder(this)
             .setTitle("LOOP AI")
             .setItems(options) { _, which ->
@@ -463,15 +469,153 @@ class MainActivity : Activity() {
                         messageCount = 0
                         showWelcome()
                     }
-                    1 -> Toast.makeText(this, "Conversation history is kept for this session only.", Toast.LENGTH_SHORT).show()
-                    2 -> showSettingsInfo()
-                    3 -> AlertDialog.Builder(this).setTitle("LOOP AI").setMessage(
+                    1 -> showProjectBuilderDialog()
+                    2 -> Toast.makeText(this, "Conversation history is kept for this session only.", Toast.LENGTH_SHORT).show()
+                    3 -> showSettingsInfo()
+                    4 -> AlertDialog.Builder(this).setTitle("LOOP AI").setMessage(
                         "A provider-powered AI chat workspace. Browser and desktop task automation are being developed separately."
                     ).setPositiveButton("Close", null).show()
                 }
             }
             .setNegativeButton("Close", null)
             .show()
+    }
+
+    private fun showProjectBuilderDialog() {
+        val promptInput = EditText(this).apply {
+            hint = "Describe the app, website, API or tool you want LOOP to create"
+            setTextColor(this@MainActivity.text)
+            setHintTextColor(muted)
+            minLines = 4
+            maxLines = 8
+            gravity = Gravity.TOP
+        }
+        val wrapper = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), 0)
+            addView(promptInput, LinearLayout.LayoutParams(-1, -2))
+            addView(label(
+                "LOOP returns a ZIP project after checking file paths, size limits and JSON structure. Generated code is not executed and dependencies are not installed.",
+                10f, muted, false
+            ).apply { setPadding(0, dp(10), 0, 0) })
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Build a project with LOOP")
+            .setView(wrapper)
+            .setPositiveButton("Generate ZIP") { _, _ ->
+                val prompt = promptInput.text.toString().trim()
+                if (prompt.isBlank()) {
+                    Toast.makeText(this, "Describe the project first.", Toast.LENGTH_SHORT).show()
+                } else if (readApiKeys(selectedModel).isEmpty()) {
+                    Toast.makeText(this, "Configure an API key first.", Toast.LENGTH_LONG).show()
+                    showSettingsInfo()
+                } else {
+                    generateAndroidProject(prompt)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun generateAndroidProject(prompt: String) {
+        if (requestInProgress) return
+        requestInProgress = true
+        sendButton.isEnabled = false
+        statusLabel.text = "  LOOP · Planning project..."
+        val instruction = """Create a complete software project for this requirement:
+$prompt
+
+Return ONLY valid JSON, no Markdown fences, with this exact shape:
+{"files":[{"path":"README.md","content":"..."}]}
+Rules: provide 1 to 40 text files; each file at most 128000 UTF-8 bytes; total at most 1000000 bytes. Use relative POSIX paths only. Never include .env, credentials, tokens, private keys, .git, absolute paths or parent traversal. Include a useful README and relevant tests. Do not claim tests were run. Keep every file content as a JSON string."""
+        executor.execute {
+            try {
+                val response = requestProviderReply(
+                    selectedModel,
+                    listOf(JSONObject().put("role", "user").put("content", instruction))
+                )
+                val start = response.indexOf('{')
+                val end = response.lastIndexOf('}')
+                if (start < 0 || end <= start) throw IllegalStateException("Model did not return a JSON project manifest.")
+                val manifest = JSONObject(response.substring(start, end + 1))
+                val files = manifest.optJSONArray("files")
+                    ?: throw IllegalStateException("Project manifest is missing its files array.")
+                if (files.length() !in 1..40) throw IllegalStateException("Project must contain between 1 and 40 files.")
+                val entries = LinkedHashMap<String, String>()
+                var totalBytes = 0
+                for (index in 0 until files.length()) {
+                    val item = files.getJSONObject(index)
+                    val path = item.getString("path")
+                    val parts = path.split('/')
+                    val lower = path.lowercase()
+                    if (path.isBlank() || path.length > 240 || path.startsWith('/') ||
+                        path.contains('\\') || path.contains(':') ||
+                        parts.any { it.isBlank() || it == "." || it == ".." } ||
+                        lower == ".git" || lower.startsWith(".git/") ||
+                        parts.any { it.equals(".env", true) || it.startsWith(".env.", true) } ||
+                        listOf(".pem", ".key", ".p12", ".pfx").any { lower.endsWith(it) } ||
+                        listOf("credential", "secret", "password", "token").any { parts.last().contains(it, true) }) {
+                        throw IllegalStateException("Unsafe generated path rejected: $path")
+                    }
+                    val content = item.getString("content")
+                    val size = content.toByteArray(Charsets.UTF_8).size
+                    if (size > 128000) throw IllegalStateException("Generated file exceeds size limit: $path")
+                    if (entries.containsKey(path)) throw IllegalStateException("Duplicate generated path: $path")
+                    totalBytes += size
+                    if (totalBytes > 1000000) throw IllegalStateException("Generated project exceeds 1 MB.")
+                    entries[path] = content
+                }
+                val output = ByteArrayOutputStream()
+                ZipOutputStream(output).use { zip ->
+                    entries.forEach { (path, content) ->
+                        zip.putNextEntry(ZipEntry(path))
+                        zip.write(content.toByteArray(Charsets.UTF_8))
+                        zip.closeEntry()
+                    }
+                }
+                pendingProjectZip = output.toByteArray()
+                runOnUiThread {
+                    requestInProgress = false
+                    sendButton.isEnabled = true
+                    statusLabel.text = "  Project ready · ${entries.size} files"
+                    Toast.makeText(this, "Project generated. Choose where to save the ZIP.", Toast.LENGTH_LONG).show()
+                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "application/zip"
+                        putExtra(Intent.EXTRA_TITLE, "LOOP-AI-Project.zip")
+                    }
+                    startActivityForResult(intent, createProjectZipRequest)
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    requestInProgress = false
+                    sendButton.isEnabled = true
+                    statusLabel.text = "  Project build failed"
+                    Toast.makeText(this, "Project generation stopped: ${error.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    @Deprecated("Use Activity Result APIs in a future UI refactor")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != createProjectZipRequest) return
+        if (resultCode != RESULT_OK || data?.data == null) {
+            pendingProjectZip = null
+            statusLabel.text = "  Project export cancelled"
+            return
+        }
+        val bytes = pendingProjectZip ?: return
+        try {
+            contentResolver.openOutputStream(data.data!!)?.use { it.write(bytes) }
+                ?: throw IllegalStateException("Could not open the selected destination.")
+            pendingProjectZip = null
+            statusLabel.text = "  Project ZIP saved"
+            Toast.makeText(this, "LOOP project ZIP saved successfully.", Toast.LENGTH_LONG).show()
+        } catch (error: Exception) {
+            Toast.makeText(this, "Could not save ZIP: ${error.message}", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun showSettingsInfo() {

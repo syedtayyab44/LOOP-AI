@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import ast
 import json
-import re
+import tomllib
 from pathlib import Path, PurePosixPath
 
 from loop_ai.provider import ProviderError, request_project_spec
@@ -63,17 +64,46 @@ def validate_project_spec(payload: object) -> dict[str, str]:
     return result
 
 
+def verify_project_files(files: dict[str, str]) -> dict[str, object]:
+    """Perform non-executing syntax/format checks on generated source files."""
+    errors: list[dict[str, str]] = []
+    checked = 0
+    for path, content in files.items():
+        suffix = PurePosixPath(path).suffix.lower()
+        try:
+            if suffix == ".py":
+                ast.parse(content, filename=path)
+                checked += 1
+            elif PurePosixPath(path).name.lower() in {"package.json", "tsconfig.json"}:
+                json.loads(content)
+                checked += 1
+            elif PurePosixPath(path).name.lower() == "pyproject.toml":
+                tomllib.loads(content)
+                checked += 1
+        except (SyntaxError, json.JSONDecodeError, tomllib.TOMLDecodeError) as exc:
+            errors.append({"path": path, "error": str(exc)[:500]})
+    return {"passed": not errors, "files_checked": checked, "errors": errors,
+            "execution_performed": False}
+
+
 def build_project(prompt: str, output: Path, env: dict[str, str] | None = None) -> dict:
     if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 8_000:
         raise ProjectBuildError("Project prompt must contain 1-8000 characters.")
     target = output.expanduser().resolve()
-    if target.exists():
-        if not target.is_dir() or any(target.iterdir()):
-            raise ProjectBuildError("Output directory must be new or empty; existing files are never overwritten.")
+    if target.exists() and (not target.is_dir() or any(target.iterdir())):
+        raise ProjectBuildError(
+            "Output directory must be new or empty; existing files are never overwritten."
+        )
     try:
         raw = request_project_spec(prompt, env=env)
         payload = json.loads(raw)
         files = validate_project_spec(payload)
+        verification = verify_project_files(files)
+        if not verification["passed"]:
+            raise ProjectBuildError(
+                "Generated source failed static verification: "
+                + json.dumps(verification["errors"], ensure_ascii=False)
+            )
         target.mkdir(parents=True, exist_ok=True)
         for relative, content in files.items():
             destination = target.joinpath(*PurePosixPath(relative).parts)
@@ -88,11 +118,12 @@ def build_project(prompt: str, output: Path, env: dict[str, str] | None = None) 
         "output": str(target),
         "file_count": len(files),
         "files": sorted(files),
+        "static_verification": verification,
         "next_steps": [
             "Review the generated source before running it.",
-            "Install dependencies using the project's documented instructions.",
-            "Run the project's tests and inspect any scripts before execution.",
-            "Create a separate GitHub repository when you are ready to publish.",
+            "Install dependencies only after reviewing package manifests and install scripts.",
+            "Run the project's tests in a disposable environment.",
+            "Create a separate GitHub repository only after reviewing the generated project.",
         ],
         "execution_performed": False,
         "github_repository_created": False,

@@ -9,6 +9,8 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 
 from loop_ai.agent import run_browser_task
+from loop_ai.improve import ImprovementError, run_improvement
+from loop_ai.project import ProjectBuildError, build_project
 from loop_ai.provider import ProviderError, request_chat
 from loop_ai.runtime import TaskQueue
 
@@ -96,6 +98,8 @@ class LoopDesktop:
         ttk.Label(side, text="YOUR PERSONAL AI WORKSPACE", style="Side.TLabel", foreground=MUTED, font=("Segoe UI", 8)).pack(anchor="w", padx=21, pady=(0, 28))
         ttk.Button(side, text="＋   New chat", command=self._new_chat).pack(fill="x", padx=14, pady=4)
         ttk.Button(side, text="◎   AI Chat", command=lambda: self._show_page("chat")).pack(fill="x", padx=14, pady=4)
+        ttk.Button(side, text="▣   Project Builder", command=lambda: self._show_page("builder")).pack(fill="x", padx=14, pady=4)
+        ttk.Button(side, text="⟳   Self-Improve", command=lambda: self._show_page("improve")).pack(fill="x", padx=14, pady=4)
         ttk.Button(side, text="⌘   Browser Agent", command=lambda: self._show_page("agent")).pack(fill="x", padx=14, pady=4)
         ttk.Button(side, text="◷   Activity", command=lambda: self._show_page("activity")).pack(fill="x", padx=14, pady=4)
         ttk.Button(side, text="⚙   Settings / API key", command=self._settings).pack(side="bottom", fill="x", padx=14, pady=18)
@@ -119,9 +123,13 @@ class LoopDesktop:
         self.chat_page = ttk.Frame(self.pages)
         self.agent_page = ttk.Frame(self.pages)
         self.activity_page = ttk.Frame(self.pages)
+        self.builder_page = ttk.Frame(self.pages)
+        self.improve_page = ttk.Frame(self.pages)
         self._build_chat()
         self._build_agent()
         self._build_activity()
+        self._build_project_builder()
+        self._build_self_improve()
         self._show_page("chat")
 
     def _build_chat(self) -> None:
@@ -162,12 +170,66 @@ class LoopDesktop:
         self.activity_output.pack(fill="both", expand=True)
         self._write(self.activity_output, "LOOP starts work only when you submit a task.\nRuns are bounded and visible.\nAutomatic code changes are proposals; they are never silently merged or deployed.\n")
 
+    def _build_project_builder(self) -> None:
+        ttk.Label(self.builder_page, text="Build a complete project", style="Title.TLabel").pack(anchor="w", pady=(12, 8))
+        ttk.Label(self.builder_page, text="Describe the app, website, API or tool. LOOP generates a structured project and runs non-executing syntax checks before writing files.", style="Muted.TLabel", wraplength=760).pack(anchor="w", pady=(0, 12))
+        self.project_prompt = tk.Text(self.builder_page, height=8, bg=PANEL, fg=TEXT, insertbackground=TEXT, wrap="word", relief="flat", padx=14, pady=12, font=("Segoe UI", 11))
+        self.project_prompt.pack(fill="x", pady=(0, 12))
+        ttk.Label(self.builder_page, text="Output folder (must be new or empty)", style="Muted.TLabel").pack(anchor="w")
+        self.project_output = tk.StringVar(value=str(Path.home() / "LOOP-Projects" / "new-project"))
+        ttk.Entry(self.builder_page, textvariable=self.project_output).pack(fill="x", pady=(4, 12))
+        controls = ttk.Frame(self.builder_page)
+        controls.pack(fill="x")
+        ttk.Button(controls, text="Generate project", style="Accent.TButton", command=self._run_project_build).pack(side="left")
+        ttk.Label(controls, text="No generated code is executed and no packages are installed.", style="Muted.TLabel").pack(side="left", padx=12)
+        self.project_output_log = tk.Text(self.builder_page, bg=SIDEBAR, fg=TEXT, wrap="word", relief="flat", padx=14, pady=12, font=("Consolas", 10), state="disabled")
+        self.project_output_log.pack(fill="both", expand=True, pady=(14, 0))
+
+    def _build_self_improve(self) -> None:
+        ttk.Label(self.improve_page, text="LOOP self-development", style="Title.TLabel").pack(anchor="w", pady=(12, 8))
+        ttk.Label(self.improve_page, text="Inspect a clean Git repository, request a bounded improvement proposal, validate the patch and test it in a disposable Git worktree. The original repository is never silently edited, committed, pushed or merged.", style="Muted.TLabel", wraplength=760).pack(anchor="w", pady=(0, 12))
+        ttk.Label(self.improve_page, text="Repository folder (must be a clean Git working tree)", style="Muted.TLabel").pack(anchor="w")
+        self.improve_repo = tk.StringVar(value=str(Path.cwd()))
+        ttk.Entry(self.improve_page, textvariable=self.improve_repo).pack(fill="x", pady=(4, 12))
+        ttk.Button(self.improve_page, text="Analyze & propose improvement", style="Accent.TButton", command=self._run_self_improve).pack(anchor="w")
+        self.improve_output = tk.Text(self.improve_page, bg=SIDEBAR, fg=TEXT, wrap="word", relief="flat", padx=14, pady=12, font=("Consolas", 10), state="disabled")
+        self.improve_output.pack(fill="both", expand=True, pady=(14, 0))
+
+    def _run_self_improve(self) -> None:
+        repo = self.improve_repo.get().strip()
+        if not repo or self.busy:
+            return
+        self._write(self.improve_output, "\n> SELF-IMPROVE: " + repo + "\n")
+        self._start_worker("self-improvement", lambda: self._self_improve_worker(repo))
+
+    def _self_improve_worker(self, repo: str) -> None:
+        try:
+            result = run_improvement(Path(repo), iterations=1, env=self._credentials())
+            self.events.put(("improve_ok", result))
+        except (ImprovementError, ProviderError, OSError, ValueError) as exc:
+            self.events.put(("error", str(exc)))
+
+    def _run_project_build(self) -> None:
+        prompt = self.project_prompt.get("1.0", "end").strip()
+        output = self.project_output.get().strip()
+        if not prompt or not output or self.busy:
+            return
+        self._write(self.project_output_log, f"\n> BUILD: {prompt[:500]}\nTarget: {output}\n")
+        self._start_worker("project build", lambda: self._project_worker(prompt, output))
+
+    def _project_worker(self, prompt: str, output: str) -> None:
+        try:
+            result = build_project(prompt, Path(output), env=self._credentials())
+            self.events.put(("project_ok", result))
+        except (ProjectBuildError, ProviderError, OSError, ValueError) as exc:
+            self.events.put(("error", str(exc)))
+
     def _show_page(self, name: str) -> None:
-        for page in (self.chat_page, self.agent_page, self.activity_page):
+        for page in (self.chat_page, self.agent_page, self.activity_page, self.builder_page, self.improve_page):
             page.pack_forget()
-        page = {"chat": self.chat_page, "agent": self.agent_page, "activity": self.activity_page}[name]
+        page = {"chat": self.chat_page, "agent": self.agent_page, "activity": self.activity_page, "builder": self.builder_page, "improve": self.improve_page}[name]
         page.pack(fill="both", expand=True)
-        self.page_title.configure(text={"chat": "AI Chat", "agent": "Browser Agent", "activity": "Activity"}[name])
+        self.page_title.configure(text={"chat": "AI Chat", "agent": "Browser Agent", "activity": "Activity", "builder": "Project Builder", "improve": "Self-Improve"}[name])
 
     def _provider_changed(self, _event=None) -> None:
         provider = self.model_var.get()
@@ -319,6 +381,16 @@ class LoopDesktop:
                     self._write(self.agent_output, rendered + "\n")
                     self._write(self.activity_output, "Browser task finished. See Browser Agent for the full report.\n")
                     self.status.configure(text=f"Browser task finished • completed={payload.get('completed')}")
+                elif kind == "project_ok":
+                    rendered = json.dumps(payload, indent=2, ensure_ascii=False)
+                    self._write(self.project_output_log, rendered + "\n")
+                    self._write(self.activity_output, "Project generation finished with static verification.\n")
+                    self.status.configure(text=f"Project generated • files={payload.get('file_count')}")
+                elif kind == "improve_ok":
+                    rendered = json.dumps(payload, indent=2, ensure_ascii=False)
+                    self._write(self.improve_output, rendered + "\n")
+                    self._write(self.activity_output, "Self-improvement proposal cycle finished in a disposable worktree.\n")
+                    self.status.configure(text="Self-improvement cycle finished • review proposal")
                 else:
                     self._append_chat("LOOP", f"Task stopped: {payload}", "system")
                     self._write(self.agent_output, f"\nSTOPPED: {payload}\n")
